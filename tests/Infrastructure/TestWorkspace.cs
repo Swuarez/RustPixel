@@ -69,11 +69,17 @@ public static class TestWorkspace
             string rootExe = Path.Combine(RepoRoot, "OpenPixel.exe");
             if (File.Exists(rootExe)) return rootExe;
 
-            string releaseExe = Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows", "OpenPixel.exe");
-            if (File.Exists(releaseExe)) return releaseExe;
-
-            string debugExe = Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows", "OpenPixel.exe");
-            if (File.Exists(debugExe)) return debugExe;
+            string[] builtCandidates =
+            {
+                Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows10.0.19041.0", "OpenPixel.exe"),
+                Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows", "OpenPixel.exe"),
+                Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows10.0.19041.0", "OpenPixel.exe"),
+                Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows", "OpenPixel.exe")
+            };
+            foreach (string candidate in builtCandidates)
+            {
+                if (File.Exists(candidate)) return candidate;
+            }
 
             return rootExe;
         }

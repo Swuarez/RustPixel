@@ -972,7 +972,7 @@ namespace OpenPixel.UI
 
             // The About pane shows live download progress and the release list.
             bool aboutLive = _state.ActiveSettingsCat == SettingsCategory.About &&
-                (AutoUpdater.IsBusy || AutoUpdater.Releases.Count == 0 ||
+                (AutoUpdater.IsBusy || !AutoUpdater.HasReleaseList ||
                  AutoUpdater.ReleasesRevision != _aboutReleasesRevision);
             if (aboutLive && now - _lastAboutPaintMs >= 250)
             {
@@ -2850,6 +2850,7 @@ namespace OpenPixel.UI
                         Section("UPDATES", paneX, ref py, contentTheme);
                         AutoUpdater.EnsureReleasesLoaded();
                         _aboutReleasesRevision = AutoUpdater.ReleasesRevision;
+                        bool hasReleaseList = AutoUpdater.HasReleaseList;
                         string latestTag = AutoUpdater.LatestTag;
                         string previousTag = AutoUpdater.PreviousVersionFor(_state);
                         bool hasRecordedPrevious = AutoUpdater.HasRecordedPrevious(_state);
@@ -2877,10 +2878,13 @@ namespace OpenPixel.UI
                         string downloadLabel = AutoUpdater.IsBusy
                             ? (AutoUpdater.ProgressPercent > 0 ? $"Downloading {AutoUpdater.ProgressPercent}%" : "Preparing\u2026")
                             : "Download latest version";
+                        bool hasAnyRelease = AutoUpdater.Releases.Count > 0;
+                        bool canDownloadLatest = !AutoUpdater.IsBusy &&
+                            (hasAnyRelease || !hasReleaseList || !string.IsNullOrEmpty(AutoUpdater.LastError));
                         AccentButton(downloadLabel, paneX + paneW - 210, py + 3, 210, contentTheme, () =>
                         {
                             _ = AutoUpdater.InstallVersionAsync("", _state);
-                        }, !AutoUpdater.IsBusy);
+                        }, canDownloadLatest);
                         py += 42.0f;
 
                         // Rollback and the full release list side by side.
@@ -2925,9 +2929,9 @@ namespace OpenPixel.UI
                             if (string.IsNullOrWhiteSpace(statusLine))
                             {
                                 if (AutoUpdater.IsBusy) statusLine = "Working\u2026";
-                                else if (string.IsNullOrEmpty(latestTag)) statusLine = string.IsNullOrEmpty(AutoUpdater.LastError)
-                                    ? "Reading releases\u2026"
-                                    : AutoUpdater.LastError;
+                                else if (!string.IsNullOrEmpty(AutoUpdater.LastError)) statusLine = AutoUpdater.LastError;
+                                else if (!hasReleaseList) statusLine = "Reading releases\u2026";
+                                else if (string.IsNullOrEmpty(latestTag)) statusLine = "No releases have been published yet.";
                                 else if (AutoUpdater.IsNewerVersion(latestTag, AutoUpdater.CurrentVersion)) statusLine = latestTag + " is available to download.";
                                 else if (s.AutoUpdateEnabled) statusLine = "You are on the newest release. Auto-update is on.";
                                 else statusLine = "You are on the newest release. Nothing installs by itself.";

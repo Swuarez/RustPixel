@@ -248,7 +248,7 @@ namespace OpenPixel.Services
                 catch { }
                 try { SyncInitialSystemToggles(state); } catch { }
                 try { NativeOsd.StartBrightnessWatcher(state); } catch { }
-                try { InitializeSmtcAsync(state); } catch { }
+                try { if (!OpenPixel.Dbg.Off("media")) InitializeSmtcAsync(state); } catch { }
                 try { PollRealMediaSession(state); } catch { }
                 try { PollCodingAgents(state); } catch { }
                 RequestUiWake();
@@ -1540,6 +1540,13 @@ namespace OpenPixel.Services
 
         public static void PollRealMediaSession(GlobalAppState state)
         {
+            // --off=media: measurement switch so --idle-test can measure a quiet
+            // desktop even while another app is playing audio.
+            if (OpenPixel.Dbg.Off("media"))
+            {
+                SetIdleMediaState(state);
+                return;
+            }
             if (!_smtcInitialized) InitializeSmtcAsync(state);
             _ = RefreshSmtcAsync(state);
         }
@@ -1565,6 +1572,11 @@ namespace OpenPixel.Services
 
         private static async Task RefreshSmtcAsync(GlobalAppState state)
         {
+            if (OpenPixel.Dbg.Off("media"))
+            {
+                SetIdleMediaState(state);
+                return;
+            }
             GlobalSystemMediaTransportControlsSessionManager mgr;
             lock (MediaLock) mgr = _smtcManager;
             if (mgr == null)

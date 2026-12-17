@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -24,6 +25,7 @@ namespace OpenPixel.Services
         public string AssetName { get; init; } = "";
         public bool IsZip { get; init; }
         public long SizeBytes { get; init; }
+        public string Sha256 { get; init; } = "";
     }
 
     /// <summary>
@@ -34,7 +36,9 @@ namespace OpenPixel.Services
     /// </summary>
     public static class AutoUpdater
     {
-        public const string RepoOwner = "JustNightt";
+        // This fork installs updates only from its own releases. Upstream releases
+        // must never overwrite a local build.
+        public const string RepoOwner = "Swuarez";
         public const string RepoName = "OpenPixel";
         // Generated from version.txt by OpenPixel.csproj. AssemblyInfo, the tray,
         // the Settings About pane and the Android build all use this same number.
@@ -44,7 +48,7 @@ namespace OpenPixel.Services
             $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases?per_page=50";
 
         private static readonly HttpClient Http = CreateHttpClient(TimeSpan.FromSeconds(45));
-        private static readonly HttpClient DownloadHttp = CreateHttpClient(TimeSpan.FromMinutes(15));
+        private static readonly HttpClient DownloadHttp = CreateHttpClient(TimeSpan.FromMinutes(15), allowAutoRedirect: false);
 
         private static int _refreshRunning = 0;
         private static int _installRunning = 0;
@@ -52,6 +56,7 @@ namespace OpenPixel.Services
         private static int _progress = 0;
         private static long _releasesFetchedMs = 0;
         private static int _releasesRevision = 0;
+        private static volatile bool _releaseListLoaded = false;
         private static volatile string _status = "";
         private static volatile string _lastError = "";
         private static volatile string _latestTag = "";
@@ -62,6 +67,8 @@ namespace OpenPixel.Services
         private static volatile string _stagedTag = "";
         private static volatile string _stagedPath = "";
         private static volatile bool _stagedIsZip = false;
+        private static volatile string _stagedSha256 = "";
+        private static long _stagedSize = 0;
 
         /// <summary>Called to close OpenPixel so the installer can replace the EXE.</summary>
         public static Action RequestExit { get; set; }
@@ -80,6 +87,9 @@ namespace OpenPixel.Services
 
         /// <summary>The newest published release tag, or empty when the list is not loaded.</summary>
         public static string LatestTag => _latestTag ?? "";
+
+        /// <summary>True after a successful release-list read, including an empty list.</summary>
+        public static bool HasReleaseList => _releaseListLoaded;
 
         /// <summary>Bumps whenever the release list changes, so a window can repaint once.</summary>
         public static int ReleasesRevision => Volatile.Read(ref _releasesRevision);
@@ -159,9 +169,9 @@ namespace OpenPixel.Services
             catch { }
         }
 
-        private static HttpClient CreateHttpClient(TimeSpan timeout)
+        private static HttpClient CreateHttpClient(TimeSpan timeout, bool allowAutoRedirect = true)
         {
-            var handler = new HttpClientHandler { AllowAutoRedirect = true };
+            var handler = new HttpClientHandler { AllowAutoRedirect = allowAutoRedirect };
             var client = new HttpClient(handler) { Timeout = timeout };
             try { client.DefaultRequestHeaders.UserAgent.ParseAdd($"OpenPixel/{CurrentVersion}"); } catch { }
             try { client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json"); } catch { }
@@ -229,8 +239,97 @@ namespace OpenPixel.Services
         /// </summary>
         public static void EnsureReleasesLoaded()
         {
-            if (Releases.Count > 0) return;
+            if (HasReleaseList) return;
             _ = RefreshReleasesAsync(force: false);
+        }
+
+        /// <summary>
+        /// Turns the GitHub releases JSON into release records, skipping drafts and
+        /// prereleases and attaching each chosen asset's SHA-256 digest.
+        /// Returns null when the payload is not a JSON array.
+        /// </summary>
+        internal static List<ReleaseInfo> ParseReleasesJson(string json)
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+
+            var parsed = new List<ReleaseInfo>();
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (item.TryGetProperty("draft", out var draftEl) && draftEl.ValueKind == JsonValueKind.True) continue;
+                if (item.TryGetProperty("prerelease", out var preEl) && preEl.ValueKind == JsonValueKind.True) continue;
+
+                string tag = item.TryGetProperty("tag_name", out var tagEl) ? (tagEl.GetString() ?? "").Trim() : "";
+                if (string.IsNullOrWhiteSpace(tag)) continue;
+
+                string notes = item.TryGetProperty("body", out var bodyEl) ? (bodyEl.GetString() ?? "").Trim() : "";
+                DateTimeOffset published = DateTimeOffset.MinValue;
+                if (item.TryGetProperty("published_at", out var pubEl) &&
+                    DateTimeOffset.TryParse(pubEl.GetString(), out var parsedDate))
+                    published = parsedDate;
+
+                string zipUrl = "", zipName = "", zipSha = "";
+                string exeUrl = "", exeName = "", exeSha = "";
+                long exeSize = 0, zipSize = 0;
+                if (item.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        string assetName = asset.TryGetProperty("name", out var nEl) ? (nEl.GetString() ?? "") : "";
+                        string assetUrl = asset.TryGetProperty("browser_download_url", out var uEl) ? (uEl.GetString() ?? "") : "";
+                        long size = asset.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out long parsedSize) ? parsedSize : 0;
+                        if (string.IsNullOrEmpty(assetName) || string.IsNullOrEmpty(assetUrl)) continue;
+
+                        string rawDigest = asset.TryGetProperty("digest", out var dEl) && dEl.ValueKind == JsonValueKind.String
+                            ? (dEl.GetString() ?? "")
+                            : "";
+                        string assetSha = UpdateVerification.TryParseSha256Digest(rawDigest, out string normalizedSha)
+                            ? normalizedSha
+                            : "";
+
+                        string lower = assetName.ToLowerInvariant();
+                        if (lower.EndsWith(".zip") && !lower.Contains("android") && !lower.Contains("apk"))
+                        {
+                            if (string.IsNullOrEmpty(zipUrl) || lower.Contains("openpixel") || lower.Contains("win"))
+                            {
+                                zipUrl = assetUrl;
+                                zipName = assetName;
+                                zipSize = size;
+                                zipSha = assetSha;
+                            }
+                        }
+                        else if (lower.EndsWith(".exe"))
+                        {
+                            // Prefer the canonical "openpixel.exe"; ignore other tools.
+                            if (string.IsNullOrEmpty(exeUrl) || lower.Contains("openpixel"))
+                            {
+                                exeUrl = assetUrl;
+                                exeName = assetName;
+                                exeSize = size;
+                                exeSha = assetSha;
+                            }
+                        }
+                    }
+                }
+
+                bool isZip = !string.IsNullOrEmpty(zipUrl);
+                string downloadUrl = isZip ? zipUrl : exeUrl;
+                string fileName = isZip ? zipName : exeName;
+                if (string.IsNullOrEmpty(downloadUrl) || string.IsNullOrEmpty(fileName)) continue;
+
+                parsed.Add(new ReleaseInfo
+                {
+                    Tag = tag,
+                    Notes = notes,
+                    PublishedAt = published,
+                    DownloadUrl = downloadUrl,
+                    AssetName = fileName,
+                    IsZip = isZip,
+                    SizeBytes = isZip ? zipSize : exeSize,
+                    Sha256 = isZip ? zipSha : exeSha
+                });
+            }
+            return parsed;
         }
 
         /// <summary>Fetches the published releases, at most once every five minutes.</summary>
@@ -251,74 +350,12 @@ namespace OpenPixel.Services
                 }
 
                 string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                using var doc = JsonDocument.Parse(json);
-                if (doc.RootElement.ValueKind != JsonValueKind.Array) return;
-
-                var parsed = new List<ReleaseInfo>();
-                foreach (var item in doc.RootElement.EnumerateArray())
+                var parsed = ParseReleasesJson(json);
+                if (parsed == null)
                 {
-                    if (item.TryGetProperty("draft", out var draftEl) && draftEl.ValueKind == JsonValueKind.True) continue;
-                    if (item.TryGetProperty("prerelease", out var preEl) && preEl.ValueKind == JsonValueKind.True) continue;
-
-                    string tag = item.TryGetProperty("tag_name", out var tagEl) ? (tagEl.GetString() ?? "").Trim() : "";
-                    if (string.IsNullOrWhiteSpace(tag)) continue;
-
-                    string notes = item.TryGetProperty("body", out var bodyEl) ? (bodyEl.GetString() ?? "").Trim() : "";
-                    DateTimeOffset published = DateTimeOffset.MinValue;
-                    if (item.TryGetProperty("published_at", out var pubEl) &&
-                        DateTimeOffset.TryParse(pubEl.GetString(), out var parsedDate))
-                        published = parsedDate;
-
-                    string zipUrl = "", zipName = "";
-                    string exeUrl = "", exeName = "";
-                    long exeSize = 0, zipSize = 0;
-                    if (item.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var asset in assets.EnumerateArray())
-                        {
-                            string assetName = asset.TryGetProperty("name", out var nEl) ? (nEl.GetString() ?? "") : "";
-                            string assetUrl = asset.TryGetProperty("browser_download_url", out var uEl) ? (uEl.GetString() ?? "") : "";
-                            long size = asset.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out long parsedSize) ? parsedSize : 0;
-                            if (string.IsNullOrEmpty(assetName) || string.IsNullOrEmpty(assetUrl)) continue;
-
-                            string lower = assetName.ToLowerInvariant();
-                            if (lower.EndsWith(".zip") && !lower.Contains("android") && !lower.Contains("apk"))
-                            {
-                                if (string.IsNullOrEmpty(zipUrl) || lower.Contains("openpixel") || lower.Contains("win"))
-                                {
-                                    zipUrl = assetUrl;
-                                    zipName = assetName;
-                                    zipSize = size;
-                                }
-                            }
-                            else if (lower.EndsWith(".exe"))
-                            {
-                                // Prefer the canonical "openpixel.exe"; ignore other tools.
-                                if (string.IsNullOrEmpty(exeUrl) || lower.Contains("openpixel"))
-                                {
-                                    exeUrl = assetUrl;
-                                    exeName = assetName;
-                                    exeSize = size;
-                                }
-                            }
-                        }
-                    }
-
-                    bool isZip = !string.IsNullOrEmpty(zipUrl);
-                    string downloadUrl = isZip ? zipUrl : exeUrl;
-                    string fileName = isZip ? zipName : exeName;
-                    if (string.IsNullOrEmpty(downloadUrl) || string.IsNullOrEmpty(fileName)) continue;
-
-                    parsed.Add(new ReleaseInfo
-                    {
-                        Tag = tag,
-                        Notes = notes,
-                        PublishedAt = published,
-                        DownloadUrl = downloadUrl,
-                        AssetName = fileName,
-                        IsZip = isZip,
-                        SizeBytes = isZip ? zipSize : exeSize
-                    });
+                    _lastError = "GitHub returned an unexpected release list.";
+                    if (force) SetStatus(_lastError, 0);
+                    return;
                 }
 
                 parsed.Sort((a, b) => CompareVersionTags(b.Tag, a.Tag));
@@ -329,6 +366,7 @@ namespace OpenPixel.Services
                 }
                 _latestTag = parsed.Count > 0 ? parsed[0].Tag : "";
                 _lastError = "";
+                _releaseListLoaded = true;
                 Interlocked.Increment(ref _releasesRevision);
             }
             catch
@@ -421,13 +459,15 @@ namespace OpenPixel.Services
                 bool wantLatest = string.IsNullOrWhiteSpace(tag);
                 await RefreshReleasesAsync(force: wantLatest || Releases.Count == 0).ConfigureAwait(false);
                 // A parallel refresh may still be finishing on first use.
-                for (int i = 0; i < 24 && Releases.Count == 0; ++i)
+                for (int i = 0; i < 24 && Releases.Count == 0 && !HasReleaseList; ++i)
                     await Task.Delay(250).ConfigureAwait(false);
 
                 ReleaseInfo release = FindRelease(wantLatest ? "" : tag);
                 if (release == null)
                 {
-                    SetStatus("Could not find that version. Check your connection and try again.", 0);
+                    SetStatus(HasReleaseList && string.IsNullOrEmpty(LatestTag)
+                        ? "No releases have been published yet."
+                        : "Could not find that version. Check your connection and try again.", 0);
                     return;
                 }
 
@@ -467,6 +507,8 @@ namespace OpenPixel.Services
                 _stagedTag = release.Tag;
                 _stagedPath = path;
                 _stagedIsZip = release.IsZip;
+                _stagedSha256 = release.Sha256;
+                Volatile.Write(ref _stagedSize, release.SizeBytes);
 
                 SetStatus($"Installing {release.Tag} \u00b7 OpenPixel restarts now", 100);
                 await Task.Delay(TimeSpan.FromMilliseconds(1200)).ConfigureAwait(false);
@@ -497,6 +539,17 @@ namespace OpenPixel.Services
 
         private static async Task<string> DownloadReleaseAsync(ReleaseInfo release)
         {
+            if (!UpdateVerification.TryParseSha256Digest(release.Sha256, out string expectedHash))
+            {
+                SetStatus("This release has no verified SHA-256 checksum, so nothing was installed.", 0);
+                return "";
+            }
+            if (!UpdateVerification.IsAllowedDownloadUrl(release.DownloadUrl))
+            {
+                SetStatus("The update download address is not a trusted GitHub URL.", 0);
+                return "";
+            }
+
             Directory.CreateDirectory(UpdatesRoot);
             string stageDir = Path.Combine(UpdatesRoot, SanitizePathSegment(release.Tag));
             // Remove a downgrade pin left by an older build before staging here.
@@ -506,69 +559,139 @@ namespace OpenPixel.Services
             }
             Directory.CreateDirectory(stageDir);
 
-            string targetPath = Path.Combine(stageDir, release.AssetName);
+            string safeName = SanitizePathSegment(Path.GetFileName(release.AssetName ?? ""));
+            if (string.IsNullOrWhiteSpace(safeName) || safeName == "." || safeName == "..")
+                safeName = release.IsZip ? "openpixel-update.zip" : "openpixel.exe";
+            string targetPath = Path.Combine(stageDir, safeName);
             string tempPath = targetPath + ".part";
 
-            if (File.Exists(targetPath) && new FileInfo(targetPath).Length >= 32 * 1024)
+            if (File.Exists(targetPath))
             {
-                SetStatus($"{release.Tag} is already downloaded", 100);
-                return targetPath;
+                if (UpdateVerification.VerifyFile(targetPath, release.SizeBytes, expectedHash, out _))
+                {
+                    SetStatus($"{release.Tag} is already downloaded", 100);
+                    return targetPath;
+                }
+                // Never reuse a cached file that no longer matches the release.
+                TryDelete(targetPath);
             }
 
             SetStatus($"Downloading {release.Tag} \u00b7 0%", 0);
-            using var dl = await DownloadHttp.GetAsync(release.DownloadUrl, HttpCompletionOption.ResponseHeadersRead)
-                .ConfigureAwait(false);
-            if (!dl.IsSuccessStatusCode)
+            HttpResponseMessage dl;
+            try
             {
-                SetStatus($"The download server returned HTTP {(int)dl.StatusCode}.", 0);
+                dl = await SendDownloadAsync(release.DownloadUrl).ConfigureAwait(false);
+            }
+            catch
+            {
+                SetStatus("Could not download the update from GitHub.", 0);
                 return "";
             }
 
-            long total = dl.Content.Headers.ContentLength ?? release.SizeBytes;
-            long copied = 0;
-            using (var net = await dl.Content.ReadAsStreamAsync().ConfigureAwait(false))
-            using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            using (dl)
             {
-                byte[] buffer = new byte[81920];
-                int read;
-                while ((read = await net.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
+                if (!dl.IsSuccessStatusCode)
                 {
-                    await fs.WriteAsync(buffer, 0, read).ConfigureAwait(false);
-                    copied += read;
-                    if (total > 0)
-                    {
-                        int percent = (int)Math.Clamp(copied * 100L / Math.Max(1L, total), 0L, 100L);
-                        if (percent != ProgressPercent)
-                            SetStatus($"Downloading {release.Tag} \u00b7 {percent}%", percent);
-                    }
-                }
-            }
-
-            byte[] magic = new byte[2];
-            using (var checkFs = File.OpenRead(tempPath))
-            {
-                if (checkFs.Read(magic, 0, 2) < 2)
-                {
-                    TryDelete(tempPath);
-                    SetStatus("The downloaded file was empty.", 0);
+                    SetStatus($"The download server returned HTTP {(int)dl.StatusCode}.", 0);
                     return "";
                 }
-            }
-            bool validHeader = release.IsZip
-                ? (magic[0] == (byte)'P' && magic[1] == (byte)'K')
-                : (magic[0] == (byte)'M' && magic[1] == (byte)'Z');
-            if (!validHeader)
-            {
-                TryDelete(tempPath);
-                SetStatus("The downloaded file was not a Windows build.", 0);
-                return "";
-            }
 
-            if (File.Exists(targetPath)) TryDelete(targetPath);
-            File.Move(tempPath, targetPath);
-            SetStatus($"Downloaded {release.Tag}", 100);
-            CleanOldStagingFolders(stageDir);
-            return targetPath;
+                long total = dl.Content.Headers.ContentLength ?? release.SizeBytes;
+                long copied = 0;
+                string actualHash;
+                try
+                {
+                    using var net = await dl.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                    {
+                        byte[] buffer = new byte[81920];
+                        int read;
+                        while ((read = await net.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
+                        {
+                            await fs.WriteAsync(buffer, 0, read).ConfigureAwait(false);
+                            hasher.AppendData(buffer, 0, read);
+                            copied += read;
+                            if (total > 0)
+                            {
+                                int percent = (int)Math.Clamp(copied * 100L / Math.Max(1L, total), 0L, 100L);
+                                if (percent != ProgressPercent)
+                                    SetStatus($"Downloading {release.Tag} \u00b7 {percent}%", percent);
+                            }
+                        }
+                    }
+                    actualHash = Convert.ToHexString(hasher.GetHashAndReset()).ToLowerInvariant();
+                }
+                catch
+                {
+                    TryDelete(tempPath);
+                    SetStatus("The download did not finish. Try again.", 0);
+                    return "";
+                }
+
+                if (copied == 0 || (release.SizeBytes > 0 && copied != release.SizeBytes))
+                {
+                    TryDelete(tempPath);
+                    SetStatus("The downloaded update was incomplete. Nothing was installed.", 0);
+                    return "";
+                }
+                if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    TryDelete(tempPath);
+                    SetStatus("The downloaded update failed its SHA-256 integrity check. Nothing was installed.", 0);
+                    return "";
+                }
+
+                byte[] magic = new byte[2];
+                using (var checkFs = File.OpenRead(tempPath))
+                {
+                    if (checkFs.Read(magic, 0, 2) < 2)
+                    {
+                        TryDelete(tempPath);
+                        SetStatus("The downloaded file was empty.", 0);
+                        return "";
+                    }
+                }
+                bool validHeader = release.IsZip
+                    ? (magic[0] == (byte)'P' && magic[1] == (byte)'K')
+                    : (magic[0] == (byte)'M' && magic[1] == (byte)'Z');
+                if (!validHeader)
+                {
+                    TryDelete(tempPath);
+                    SetStatus("The downloaded file was not a Windows build.", 0);
+                    return "";
+                }
+
+                if (File.Exists(targetPath)) TryDelete(targetPath);
+                File.Move(tempPath, targetPath);
+                SetStatus($"Downloaded {release.Tag}", 100);
+                CleanOldStagingFolders(stageDir);
+                return targetPath;
+            }
+        }
+
+        private static async Task<HttpResponseMessage> SendDownloadAsync(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri) || !UpdateVerification.IsAllowedDownloadUri(uri))
+                throw new InvalidOperationException("Untrusted update URL.");
+
+            for (int hop = 0; hop < 6; ++hop)
+            {
+                if (!UpdateVerification.IsAllowedDownloadUri(uri))
+                    throw new InvalidOperationException("Untrusted redirect target.");
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                HttpResponseMessage response = await DownloadHttp
+                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead)
+                    .ConfigureAwait(false);
+                int code = (int)response.StatusCode;
+                if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308) return response;
+
+                Uri location = response.Headers.Location;
+                response.Dispose();
+                if (location == null) throw new InvalidOperationException("Redirect without a location.");
+                uri = location.IsAbsoluteUri ? location : new Uri(uri, location);
+            }
+            throw new InvalidOperationException("Too many redirects.");
         }
 
         /// <summary>
@@ -630,6 +753,11 @@ namespace OpenPixel.Services
         public static void ApplyStagedUpdateAndRestart(Action requestGracefulExit)
         {
             if (string.IsNullOrEmpty(_stagedPath) || !File.Exists(_stagedPath)) return;
+            if (!UpdateVerification.VerifyFile(_stagedPath, Volatile.Read(ref _stagedSize), _stagedSha256, out string verifyError))
+            {
+                SetStatus(verifyError, 0);
+                return;
+            }
             try
             {
                 string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";

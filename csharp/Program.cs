@@ -48,6 +48,7 @@ namespace OpenPixel
         private readonly List<(ToolStripItem Item, string Key)> _trayTextItems = new();
 
         private readonly System.Windows.Forms.Timer _animTimer;
+        private readonly System.Windows.Forms.Timer _stillClockTimer;
         private readonly ManualResetEventSlim _vsyncWake = new(false);
         private readonly ManualResetEventSlim _vsyncFrameDone = new(false);
         private Thread _vsyncThread;
@@ -62,6 +63,7 @@ namespace OpenPixel
         public static int FramesFromWake;
         public static int FramesFromTimer;
         public static int FramesFromSchedule;
+        public static int StillMinuteWakes;
         public static int AnimTicks;
         public static int MouseMoveMsgs; public static int MouseDownMsgs;
         // Names the thread that runs a background job, so --idle-test can say which
@@ -130,14 +132,16 @@ namespace OpenPixel
         // value keeps changing. Only a real event wakes it again.
         private static long _lastUserInputMs;
         private long _lastStillFrameMs;
+        private long _lastStillClockMinute = -1;
+        private string _lastStillSignature = "";
         private bool _forceFrame;
         public static int StillSkips;
 
         /// <summary>
         /// An open island with nothing to show: no media, no microphone, no toast,
         /// no terminal output, no pointer over it and no input for a second. It only
-        /// needs a frame a second for the clock (four for ambient themes, the pixel
-        /// pet, or a lyric still loading).
+        /// needs a frame when a minute changes (or on the faster cadence for the
+        /// theme ambience, pixel pet or a focus countdown).
         /// </summary>
         internal bool IslandIsStillNow()
         {
@@ -146,22 +150,186 @@ namespace OpenPixel
             // for the same 800 ms. The first mouse move records input again and
             // wakes the live hover cadence, so hover feedback stays immediate.
             return _state.IslandOpen
+                && !_state.IsThemeBlending
                 && !_state.Media.IsPlaying
                 && !_state.Sensors.MicActive
                 && !(_state.ToastActive && !_state.ToastIsReminder)
+                && !_state.InlineInputActive
+                && !_state.ReminderComposerOpen
                 && _state.ActivePanel != PanelId.Terminal
                 && (_lastUserInputMs == 0 || Environment.TickCount64 - _lastUserInputMs > 800);
         }
         public static string StillGateDebug = "";
 
-        // A still open island only has to catch what the eye can see change. On a
-        // non-ambient theme that is the clock and any state change (which wakes a
-        // frame on its own), so one frame a second is enough. Soft themes keep their
-        // ambient particles moving at four frames a second, and a fetching lyric
-        // keeps its pulsing loader smooth.
-        private int StillOpenClockMs =>
-            (AmbienceShouldAnimate() || _state.Media.LyricsFetching ||
-             _state.Settings.RestingMode == RestingInfoMode.PixelPet) ? 250 : 1000;
+        // Milliseconds from now until the wall-clock minute changes. The extra margin
+        // in MillisecondsToNextMinuteWake keeps the timer from firing just before
+        // the minute rolls over so the painted clock always shows the new minute.
+        public static int MillisecondsUntilNextMinute(DateTime now) =>
+            Math.Max(1, 60000 - (now.Second * 1000 + now.Millisecond));
+
+        public static int MillisecondsToNextMinuteWake(DateTime now) =>
+            Math.Clamp(MillisecondsUntilNextMinute(now) + 20, 20, 60020);
+
+        internal static bool IsMinuteClockWidgetId(string? id) =>
+            id is "dayclock" or "flipclock" or "clock" or "worldclock";
+
+        private static long CurrentMinuteKey() => DateTime.Now.Ticks / TimeSpan.TicksPerMinute;
+
+        private void InvalidateStillGate()
+        {
+            _lastStillFrameMs = 0;
+            _lastStillClockMinute = -1;
+            _lastStillSignature = "";
+        }
+
+        // Everything a still open island can draw that is not the minute clock.
+        // Background pollers call NotifyUiWake and the 1 Hz timer runs every second
+        // even while the animation timer sleeps; comparing this small signature lets
+        // them repaint a real change (volume slider, paused card, focus ring) without
+        // waking the island when nothing visible moved.
+        private string StillVisibleSignature()
+        {
+            var st = _state;
+            var s = st.Settings;
+            return string.Join("|",
+                ((int)st.ActivePanel).ToString(),
+                st.ActivePinnedWidgetId ?? "",
+                s.WidgetsTabbedMode ? s.ActiveWidgetTabIndex.ToString() : "",
+                st.ShowRemindersInWidgets ? "rem" : "",
+                st.ReminderComposerOpen ? "composer" : "",
+                st.InlineInputActive ? "input" : "",
+                ((int)s.Theme).ToString(),
+                s.Use24HourClock ? "24h" : "12h",
+                s.DayClockShowDashes ? "dashes" : "",
+                s.DayClockAccentColorArgb.ToString(),
+                s.WorldClockCity ?? "",
+                s.WorldClockOffsetHours.ToString(),
+                string.Join(",", s.IslandWidgets ?? new List<string>()),
+                st.Media.HasSession ? "media" : "",
+                st.Media.IsPlaying ? "playing" : "",
+                st.Media.Title ?? "",
+                st.Media.Artist ?? "",
+                st.Sensors.MicActive ? "mic" : "",
+                st.Sensors.CamActive ? "cam" : "",
+                st.Sensors.ScreenActive ? "screen" : "",
+                st.ToastActive ? ((int)st.ToastPopupType).ToString() + (st.ToastIsReminder ? "r" : "") +
+                                  (st.ToastTitle ?? "") + (st.ToastSubtitle ?? "") : "",
+                ((int)MathF.Round(st.VolumeLevel.Value * 100.0f)).ToString(),
+                st.MasterOutputMuted ? "muted" : "",
+                st.FocusTimerRunning ? "focus" : "",
+                st.FocusTimerRemainingSec.ToString(),
+                st.IsRecordingScreen ? "rec" : "",
+                st.ObsRecordingActive ? "obs" : "");
+        }
+
+        private bool StillVisibleChanged() =>
+            !string.Equals(StillVisibleSignature(), _lastStillSignature, StringComparison.Ordinal);
+
+        private void SleepStillClock()
+        {
+            StopAnimTimer();
+            if (!_stillClockTimer.Enabled) ArmStillClockTimer();
+        }
+
+        // Repaint a sleeping clock-only island when the minute rolled over or a
+        // visible value changed. A visible change gets the live cadence for a
+        // moment so its spring settles before the island sleeps again.
+        private bool WakeStillClockIfDue()
+        {
+            if (!IslandIsStillClockOnly()) return false;
+            bool minuteDue = CurrentMinuteKey() != _lastStillClockMinute;
+            bool visibleChanged = StillVisibleChanged();
+            if (!minuteDue && !visibleChanged) return false;
+            if (visibleChanged)
+            {
+                NoteUserInput();
+                StartAnimTimer();
+            }
+            RenderIslandNow();
+            return true;
+        }
+
+        private void ArmStillClockTimer()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            _stillClockTimer.Stop();
+            _stillClockTimer.Interval = MillisecondsToNextMinuteWake(DateTime.Now);
+            _stillClockTimer.Start();
+        }
+
+        private void DisarmStillClockTimer()
+        {
+            if (_stillClockTimer.Enabled) _stillClockTimer.Stop();
+        }
+
+        // The fast cadences a still open island can need: theme ambience / lyrics
+        // loader / pixel pet at 4 Hz, and anything that shows a live countdown or
+        // stat at 1 Hz. Everything else only changes when a minute rolls over.
+        private bool StillNeedsQuarterCadence() =>
+            AmbienceShouldAnimate() || _state.Media.LyricsFetching ||
+            _state.Settings.RestingMode == RestingInfoMode.PixelPet;
+
+        private int StillOpenClockMs => StillNeedsQuarterCadence() ? 250 : 1000;
+
+        private bool WidgetsShowOnlyMinuteClocks()
+        {
+            var s = _state.Settings;
+            if (_state.ShowRemindersInWidgets || _state.ReminderComposerOpen) return false;
+            if (!string.IsNullOrEmpty(_state.ActivePinnedWidgetId))
+                return IsMinuteClockWidgetId(_state.ActivePinnedWidgetId);
+            string[] defaults = { "calendar", "focus", "weather", "stats" };
+            var chosen = s.IslandWidgets != null && s.IslandWidgets.Count > 0 ? s.IslandWidgets : null;
+            if (s.WidgetsTabbedMode)
+            {
+                int count = chosen?.Count ?? defaults.Length;
+                if (count <= 0) return false;
+                int idx = Math.Clamp(s.ActiveWidgetTabIndex, 0, count - 1);
+                return IsMinuteClockWidgetId(chosen != null ? chosen[idx] : defaults[idx]);
+            }
+            if (chosen == null) return false;
+            foreach (string wid in chosen)
+                if (!IsMinuteClockWidgetId(wid)) return false;
+            return chosen.Count > 0;
+        }
+
+        private bool StillNeedsSecondCadence()
+        {
+            if (StillNeedsQuarterCadence()) return false;
+            if (_state.FocusTimerRunning && !_state.Media.IsPlaying) return true;
+            if (_state.IsRecordingScreen || _state.ObsRecordingActive) return true;
+            if (_state.Media.HasSession) return true; // paused media visuals/visualizer
+            string? pinned = _state.ActivePinnedWidgetId;
+            if (_state.ActivePanel == PanelId.Widgets)
+                return !WidgetsShowOnlyMinuteClocks();
+            // The default resting-open card (Music with nothing playing) is static;
+            // all other panels keep the old 1 s refresh for background updates.
+            if (_state.ActivePanel == PanelId.Music)
+                return _state.Media.LyricsFetching;
+            return string.IsNullOrEmpty(pinned);
+        }
+
+        // True only for a still open island whose visible content is a minute clock
+        // (or the static "Nothing playing" card): it can sleep until the next minute.
+        private bool IslandIsStillClockOnly()
+        {
+            if (!IslandIsStillNow()) return false;
+            if (_state.ToastActive || _state.InlineInputActive || _state.ReminderComposerOpen) return false;
+            if (StillNeedsQuarterCadence() || StillNeedsSecondCadence()) return false;
+            if (_state.ActivePanel == PanelId.Widgets) return WidgetsShowOnlyMinuteClocks();
+            return _state.ActivePanel == PanelId.Music &&
+                   !_state.Media.HasSession && !_state.Media.LyricsFetching;
+        }
+
+        private bool StillOpenFrameDue(long nowMs)
+        {
+            if (!IslandIsStillNow()) return true;
+            if (IslandIsStillClockOnly())
+            {
+                if (AnyVisibleMotion(tally: false)) return true;
+                return CurrentMinuteKey() != _lastStillClockMinute || StillVisibleChanged();
+            }
+            return nowMs - _lastStillFrameMs >= StillOpenClockMs;
+        }
 
         // ---- --idle-freeze -------------------------------------------------
         // A known state to measure in: open, nothing playing, no microphone, no
@@ -236,10 +404,28 @@ namespace OpenPixel
                             if (!_state.IslandOpen && !_state.ToastActive && !_state.PointerInsideIsland &&
                                 !_state.IsThemeBlending && !AmbienceShouldAnimate() && !IdleFramesShouldRun())
                                 return;
+                            if (IslandIsStillNow())
+                            {
+                                if (IslandIsStillClockOnly())
+                                {
+                                    // A sleeping clock only wakes for a new minute or a
+                                    // visible value; an invisible poll keeps it asleep.
+                                    if (WakeStillClockIfDue())
+                                    {
+                                        FramesFromWake++;
+                                        _countedFrame = true;
+                                    }
+                                    else
+                                    {
+                                        SleepStillClock();
+                                    }
+                                    return;
+                                }
+                                StartAnimTimer();
+                                return;
+                            }
                             StartAnimTimer();
-                            // A background poller must not repaint a still open island:
-                            // the four-frame clock tick already covers it.
-                            if (IslandIsStillNow()) return;
+                            if (_stillClockTimer.Enabled) DisarmStillClockTimer();
                             FramesFromWake++;
                             _countedFrame = true;
                             RenderIslandNow();
@@ -255,8 +441,8 @@ namespace OpenPixel
                 WindowsSystemHooks.ApplyWindowCaptureAffinity(Handle, _state);
                 AuxiliaryWindows.ForceRepaintAllWidgets(_state);
                 // Immediately drive springs & repaint so sliders like Idle Length / Idle Width update live at 120fps!
+                InvalidateStillGate();
                 StartAnimTimer();
-                _lastStillFrameMs = 0;
                 StepSpringsAndRender();
             };
 
@@ -366,6 +552,8 @@ namespace OpenPixel
                     catch { Environment.Exit(0); }
                 });
 
+            _stillClockTimer = new System.Windows.Forms.Timer { Interval = 60000 };
+            _stillClockTimer.Tick += (_, _) => OnStillClockTick();
             _animTimer = new System.Windows.Forms.Timer { Interval = 16 };
             _animTimer.Tick += (_, _) => { _frameStepSource = "timer"; StepSpringsAndRender(); };
 
@@ -449,7 +637,7 @@ namespace OpenPixel
                         Win32Layered.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
                     }
                     if (!hiddenForFs) StartAnimTimer();
-                    _lastStillFrameMs = 0; // a window-state change repaints at once
+                    InvalidateStillGate(); // a window-state change repaints at once
                     RenderIslandNow();
                 }
                 else if (runHeavy && !hiddenForFs &&
@@ -527,10 +715,13 @@ namespace OpenPixel
                                    _state.ActivePanel == PanelId.Terminal;
                 int want = (_state.IsFullscreenGameActive && !_state.IslandOpen)
                     ? 750
-                    : (liveSensors ? 33
-                        : ((_state.IslandOpen || _state.PointerInsideIsland) ? 120 : 200));
+                    : (IslandIsStillClockOnly()
+                        ? 500
+                        : (liveSensors ? 33
+                            : ((_state.IslandOpen || _state.PointerInsideIsland) ? 120 : 200)));
                 if (_telemetryTimer.Interval != want) _telemetryTimer.Interval = want;
-                if (!_animTimer.Enabled && !hiddenForFs && (AmbienceShouldAnimate() || IdleFramesShouldRun()))
+                if (!_animTimer.Enabled && !hiddenForFs && !IslandIsStillClockOnly() &&
+                    (AmbienceShouldAnimate() || IdleFramesShouldRun()))
                     StartAnimTimer();
                 ++TelemetryHandlerTicks;
                 TelemetryHandlerMs += Stopwatch.GetElapsedTime(tickStart).TotalMilliseconds;
@@ -595,9 +786,16 @@ namespace OpenPixel
                 bool liveUi = _state.IslandOpen || _state.ToastActive ||
                               (_state.Media.HasSession && _state.Media.IsPlaying) || _state.Sensors.MicActive ||
                               _state.FocusTimerRunning;
+                if (_state.IslandOpen && IslandIsStillClockOnly())
+                {
+                    // The wall-clock minute timer owns the clock frame. The 1 Hz
+                    // timer only steps in for a visible value that changed between
+                    // minute boundaries, and keeps the sleep schedule armed.
+                    if (!WakeStillClockIfDue()) SleepStillClock();
+                }
                 // True 0% idle CPU: never re-render a still resting pill every second.
                 // Only repaint on live UI updates, window switches, or minute boundary.
-                if (liveUi || DateTime.Now.Second == 0)
+                else if (liveUi || DateTime.Now.Second == 0)
                 {
                     RenderIslandNow();
                 }
@@ -1131,16 +1329,23 @@ namespace OpenPixel
             bool stillOpen = IslandIsStillNow();
             StillGateDebug = $"open={_state.IslandOpen} playing={_state.Media.IsPlaying} mic={_state.Sensors.MicActive} " +
                 $"toast={_state.ToastActive}/{_state.ToastIsReminder} panel={_state.ActivePanel} hover={_state.PointerInsideIsland} " +
-                $"lastInput={(_lastUserInputMs == 0 ? -1 : stillNow - _lastUserInputMs)}";
+                $"lastInput={(_lastUserInputMs == 0 ? -1 : stillNow - _lastUserInputMs)} clockOnly={IslandIsStillClockOnly()}";
             int stillMs = StillOpenClockMs;
-            if (stillOpen && stillNow - _lastStillFrameMs < stillMs)
+            if (stillOpen && !StillOpenFrameDue(stillNow))
             {
                 // A still open island only redraws when it can change. Stop asking
                 // DWM for blanks while it waits, or the pump would keep queueing
                 // frames that return here.
                 ++StillSkips;
                 _vsyncWake.Reset();
-                if (_animTimer.Enabled && _animTimer.Interval != stillMs) _animTimer.Interval = (int)stillMs;
+                if (IslandIsStillClockOnly())
+                    SleepStillClock();
+                else
+                {
+                    if (_stillClockTimer.Enabled) DisarmStillClockTimer();
+                    if (!_animTimer.Enabled) StartAnimTimer();
+                    if (_animTimer.Interval != stillMs) _animTimer.Interval = stillMs;
+                }
                 return;
             }
             long nowTs = Stopwatch.GetTimestamp();
@@ -1398,13 +1603,22 @@ namespace OpenPixel
             // Keep the loop alive while a timed toast is active (even under ReduceMotion / battery saver),
             // while a theme cross-fades, an ambience is on screen, or the resting island is breathing.
             bool waitingForToastExpiry = _state.ToastActive && !_state.ToastIsReminder;
-            if (!moving && !_state.IslandOpen && !_state.IsThemeBlending && !waitingForToastExpiry &&
+            bool clockOnlyNow = IslandIsStillClockOnly() && !moving && !AnyVisibleMotion(tally: false);
+            if (clockOnlyNow)
+            {
+                // Sleep until the wall-clock minute changes (or a visible value
+                // changes) instead of ticking the animation timer every second.
+                SleepStillClock();
+            }
+            else if (!moving && !_state.IslandOpen && !_state.IsThemeBlending && !waitingForToastExpiry &&
                 !AmbienceShouldAnimate() && !IdleFramesShouldRun())
             {
+                if (_stillClockTimer.Enabled) DisarmStillClockTimer();
                 StopAnimTimer();
             }
             else
             {
+                if (_stillClockTimer.Enabled) DisarmStillClockTimer();
                 if (!_animTimer.Enabled) StartAnimTimer();
                 // Adaptive frame pacing for maximum snappiness with low CPU/GPU usage:
                 // - 120fps (8ms) while springs/hovers/themes are actively moving
@@ -1427,10 +1641,7 @@ bool needsLiveMotion = liveContent;
                 // An open island with a still pointer goes quiet after a second: no media, no
                 // microphone, no toast, no terminal output, and no pointer or key input. The
                 // theme ambience alone is not a reason to draw 45 frames a second.
-                bool stillOpenIdle = _state.IslandOpen && !moving && !_state.IsThemeBlending &&
-                                     !liveContent &&
-                                     (_lastUserInputMs == 0 ||
-                                      (Environment.TickCount64 - _lastUserInputMs) > 1000);
+                bool stillOpenIdle = stillOpen && !moving && !_state.IsThemeBlending && !liveContent;
                 if (stillOpenIdle) needsHighHz = false;
                 if (moving) ++_framesMoving;
                 if (_state.IsThemeBlending) ++_framesBlend;
@@ -1483,31 +1694,36 @@ int wantedInterval = needsHighHz
             return rows.Count == 0 ? "none" : string.Join(",", rows);
         }
 
-        private bool AnyVisibleMotion()
+        private bool AnyVisibleMotion(bool tally = true)
         {
             const float eps = 0.40f;
-            static bool Moved(Core.Spring sp) => MathF.Abs(sp.Target - sp.Value) > eps;
+            bool MovedT(Core.Spring sp, string name)
+            {
+                if (Math.Abs(sp.Target - sp.Value) <= eps) return false;
+                if (tally) Tally(name);
+                return true;
+            }
             var st = _state;
-            if (Moved(st.OpenSpring)) { Tally("OpenSpring"); return true; }
-            if (Moved(st.FadeSpring)) { Tally("FadeSpring"); return true; }
-            if (Moved(st.PanelSpring)) { Tally("PanelSpring"); return true; }
-            if (Moved(st.NotchSpring)) { Tally("NotchSpring"); return true; }
-            if (Moved(st.SlimIdleSpring)) { Tally("SlimIdleSpring"); return true; }
-            if (Moved(st.RecSpring)) { Tally("RecSpring"); return true; }
-            if (Moved(st.FlipSpring)) { Tally("FlipSpring"); return true; }
-            if (Moved(st.PlaySpring)) { Tally("PlaySpring"); return true; }
-            if (Moved(st.CardWidthSpring)) { Tally("CardWidthSpring"); return true; }
-            if (Moved(st.CardHeightSpring)) { Tally("CardHeightSpring"); return true; }
-            if (Moved(st.PillWidthSpring)) { Tally("PillWidthSpring"); return true; }
-            if (Moved(st.PillHeightSpring)) { Tally("PillHeightSpring"); return true; }
-            if (Moved(st.ToastSpring)) { Tally("ToastSpring"); return true; }
+            if (MovedT(st.OpenSpring, "OpenSpring")) return true;
+            if (MovedT(st.FadeSpring, "FadeSpring")) return true;
+            if (MovedT(st.PanelSpring, "PanelSpring")) return true;
+            if (MovedT(st.NotchSpring, "NotchSpring")) return true;
+            if (MovedT(st.SlimIdleSpring, "SlimIdleSpring")) return true;
+            if (MovedT(st.RecSpring, "RecSpring")) return true;
+            if (MovedT(st.FlipSpring, "FlipSpring")) return true;
+            if (MovedT(st.PlaySpring, "PlaySpring")) return true;
+            if (MovedT(st.CardWidthSpring, "CardWidthSpring")) return true;
+            if (MovedT(st.CardHeightSpring, "CardHeightSpring")) return true;
+            if (MovedT(st.PillWidthSpring, "PillWidthSpring")) return true;
+            if (MovedT(st.PillHeightSpring, "PillHeightSpring")) return true;
+            if (MovedT(st.ToastSpring, "ToastSpring")) return true;
             foreach (var kv in st.HoverTargets)
             {
                 st.HoverAlphas.TryGetValue(kv.Key, out float cur);
-                if (MathF.Abs(kv.Value - cur) > 0.02f) { Tally("hover"); return true; }
+                if (MathF.Abs(kv.Value - cur) > 0.02f) { if (tally) Tally("hover"); return true; }
             }
-            if (st.MicPeakSmoothed > 0.01f) { Tally("mic"); return true; }
-            if (st.AudioPeakSmoothed > 0.01f) { Tally("audio"); return true; }
+            if (st.MicPeakSmoothed > 0.01f) { if (tally) Tally("mic"); return true; }
+            if (st.AudioPeakSmoothed > 0.01f) { if (tally) Tally("audio"); return true; }
             return false;
         }
 
@@ -1586,6 +1802,7 @@ int wantedInterval = needsHighHz
 
         private void StartAnimTimer()
         {
+            if (_stillClockTimer != null && _stillClockTimer.Enabled) _stillClockTimer.Stop();
             _animLoopRunning = true;
             EnsureVsyncThreadStarted();
             if (_animTimer.Enabled) return;
@@ -1593,6 +1810,34 @@ int wantedInterval = needsHighHz
             Win32Layered.BeginHighResolutionTimer();
             _animTimer.Interval = 16;
             _animTimer.Start();
+        }
+
+        private void OnStillClockTick()
+        {
+            _stillClockTimer.Stop();
+            if (IsDisposed || !IsHandleCreated) return;
+            long nowMs = Environment.TickCount64;
+            if (IslandIsStillClockOnly())
+            {
+                if (StillOpenFrameDue(nowMs))
+                {
+                    ++StillMinuteWakes;
+                    _frameStepSource = "stillClock";
+                    StepSpringsAndRender();
+                    if (!IslandIsStillClockOnly())
+                    {
+                        StartAnimTimer();
+                        StepSpringsAndRender();
+                    }
+                    return;
+                }
+                // Fired just before the minute rolled over: SleepStillClock arms
+                // again for the remaining milliseconds to the real boundary.
+                SleepStillClock();
+                return;
+            }
+            StartAnimTimer();
+            StepSpringsAndRender();
         }
 
         private void StopAnimTimer()
@@ -1704,14 +1949,16 @@ int wantedInterval = needsHighHz
 
         public void RenderIslandNow()
         {
-            // A still open island is a clock: four frames a second, whatever asks
-            // for one. A test that wants a frame says so with TestRenderNow.
-            SkiaLiquidGlass.BackdropFrozen = IslandIsStillNow();
-            int stillMs = StillOpenClockMs;
-            if (!_forceFrame && IslandIsStillNow() &&
-                Environment.TickCount64 - _lastStillFrameMs < stillMs) return;
+            // A still open island is a clock: a frame is only due on a new minute
+            // or when a visible value changed. A test that wants a frame says so
+            // with TestRenderNow.
+            long gateMs = Environment.TickCount64;
+            bool stillAtGate = IslandIsStillNow();
+            SkiaLiquidGlass.BackdropFrozen = stillAtGate;
+            if (!_forceFrame && stillAtGate && !StillOpenFrameDue(gateMs)) return;
             _forceFrame = false;
             _lastStillFrameMs = Environment.TickCount64;
+            bool painted = false;
             if (FreezeMode)
             {
                 if (FreezeStartMs > 0) ++FreezeWindowFrames;
@@ -1777,6 +2024,7 @@ int wantedInterval = needsHighHz
                 _renderer.EndLayeredFrame(Handle, Location, 255);
                 long ph4 = Stopwatch.GetTimestamp();
                 RenderEndMs += Stopwatch.GetElapsedTime(ph3, ph4).TotalMilliseconds;
+                painted = true;
             }
             catch (Exception renderError)
             {
@@ -1787,6 +2035,19 @@ int wantedInterval = needsHighHz
             }
             finally
             {
+                if (painted)
+                {
+                    if (IslandIsStillNow())
+                    {
+                        _lastStillClockMinute = IslandIsStillClockOnly() ? CurrentMinuteKey() : -1;
+                        _lastStillSignature = StillVisibleSignature();
+                    }
+                    else
+                    {
+                        _lastStillClockMinute = -1;
+                        _lastStillSignature = "";
+                    }
+                }
                 // Every island frame is counted here (not just the 1 Hz ones), so the
                 // --idle-test profile can show exactly what the island itself costs.
                 double frameMs = Stopwatch.GetElapsedTime(renderStart).TotalMilliseconds;
@@ -1932,6 +2193,7 @@ int wantedInterval = needsHighHz
 
             if (m.Msg == WM_HOTKEY)
             {
+                NoteUserInput();
                 int id = m.WParam.ToInt32();
                 if (id == HK_OPEN_ISLAND)
                 {
@@ -2154,6 +2416,7 @@ int wantedInterval = needsHighHz
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            NoteUserInput();
             if (_state.IslandOpen && _state.ReminderComposerOpen)
             {
                 if (keyData == Keys.Escape)
@@ -2273,6 +2536,7 @@ int wantedInterval = needsHighHz
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
             base.OnKeyPress(e);
+            NoteUserInput();
             if (_state.IslandOpen && _state.InlineInputActive && !char.IsControl(e.KeyChar))
             {
                 int limit = _state.InlineInputKind == NotchInputKind.AiChat ? 4000 : 800;
@@ -2495,6 +2759,7 @@ int wantedInterval = needsHighHz
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
+            NoteUserInput();
             _inPointerHandler = true;
             try { HandlePointerWheel(e); }
             finally { _inPointerHandler = false; ScheduleIslandFrame(); }
@@ -2616,6 +2881,7 @@ int wantedInterval = needsHighHz
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            NoteUserInput();
             _inPointerHandler = true;
             try { HandlePointerUp(e); }
             finally { _inPointerHandler = false; ScheduleIslandFrame(); }
@@ -2754,6 +3020,7 @@ int wantedInterval = needsHighHz
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             StopAnimTimer();
+            try { _stillClockTimer?.Stop(); _stillClockTimer?.Dispose(); } catch { }
             Win32Layered.RemoveClipboardFormatListener(Handle);
             Win32Layered.UnregisterHotKey(Handle, HK_OPEN_ISLAND);
             Win32Layered.UnregisterHotKey(Handle, HK_PLAY_PAUSE);
@@ -2947,6 +3214,7 @@ int wantedInterval = needsHighHz
                         IslandMainForm.FramesFromSchedule = 0;
                         IslandMainForm.AnimTicks = 0;
                         IslandMainForm.StillSkips = 0;
+                        IslandMainForm.StillMinuteWakes = 0;
                         IslandMainForm.RenderCount = 0;
                         IslandMainForm.RenderMs = 0.0;
                         IslandMainForm.RenderPosMs = IslandMainForm.RenderBeginMs = IslandMainForm.RenderDrawMs = IslandMainForm.RenderEndMs = 0.0;
@@ -3022,7 +3290,7 @@ int wantedInterval = needsHighHz
                               $"reads(mic={WindowsSystemHooks.MicMeterCount} net={WindowsSystemHooks.NetReadCount} " +
                               $"caps={WindowsSystemHooks.CapabilityProbeCount} power={WindowsSystemHooks.PowerReadCount})) " +
                               $"lp={Interlocked.Read(ref SkiaLiquidGlass.LivePrintCount)} lpMs={SkiaLiquidGlass.LivePrintMs:F0} " +
-                              $"threads={ThreadDump} tally={IslandMainForm.MotionTallyText()} collapses={IslandMainForm.CollapseCount} frames(wake={IslandMainForm.FramesFromWake},timer={IslandMainForm.FramesFromTimer},sched={IslandMainForm.FramesFromSchedule},ticks={IslandMainForm.AnimTicks},mm={IslandMainForm.MouseMoveMsgs},md={IslandMainForm.MouseDownMsgs} stack={IslandMainForm.UnknownFrameStack} wake={IslandMainForm.WakeTallyText()} gate=[{IslandMainForm.StillGateDebug}] stillSkips={IslandMainForm.StillSkips} animTimer={form.AnimTimerState} sources={IslandMainForm.FrameSourceText()})");
+                              $"threads={ThreadDump} tally={IslandMainForm.MotionTallyText()} collapses={IslandMainForm.CollapseCount} frames(wake={IslandMainForm.FramesFromWake},timer={IslandMainForm.FramesFromTimer},sched={IslandMainForm.FramesFromSchedule},ticks={IslandMainForm.AnimTicks},minute={IslandMainForm.StillMinuteWakes},mm={IslandMainForm.MouseMoveMsgs},md={IslandMainForm.MouseDownMsgs} stack={IslandMainForm.UnknownFrameStack} wake={IslandMainForm.WakeTallyText()} gate=[{IslandMainForm.StillGateDebug}] stillSkips={IslandMainForm.StillSkips} animTimer={form.AnimTimerState} sources={IslandMainForm.FrameSourceText()})");
             return oneCorePct < 5.0 ? 0 : 1;
         }
 
@@ -4335,6 +4603,10 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
                 {
                     return RunAutomatedSelfTests();
                 }
+                if (args[i] == "--unit-test")
+                {
+                    return RunUnitTests();
+                }
                 if (args[i] == "--tools-test")
                 {
                     return RunToolsSelfTests();
@@ -5385,9 +5657,24 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
             ConfigManager.InitializeDefaults(state);
 
             // The suite changes settings to exercise them, so keep the user's own file
-            // and put it back when the run ends.
+            // and put it back when the run ends — or when a failed check throws.
             string userConfigPath = ConfigManager.GetConfigFilePath();
             string userConfigBackup = File.Exists(userConfigPath) ? File.ReadAllText(userConfigPath) : null;
+            int userConfigRestored = 0;
+            void RestoreUserConfig()
+            {
+                if (System.Threading.Interlocked.Exchange(ref userConfigRestored, 1) != 0) return;
+                try
+                {
+                    if (userConfigBackup != null) File.WriteAllText(userConfigPath, userConfigBackup);
+                    else if (File.Exists(userConfigPath)) File.Delete(userConfigPath);
+                }
+                catch { }
+            }
+            EventHandler onProcessExitRestore = (_, __) => RestoreUserConfig();
+            UnhandledExceptionEventHandler onCrashRestore = (_, __) => RestoreUserConfig();
+            AppDomain.CurrentDomain.ProcessExit += onProcessExitRestore;
+            AppDomain.CurrentDomain.UnhandledException += onCrashRestore;
 
             // 1. CRITICAL REQUIREMENT #1: LIQUID GLASS ENABLED BY DEFAULT & ZERO CRASHES ON SLIDERS
             Check("Liquid Glass is enabled by default out of the box (Theme == SurfaceTheme.LiquidGlass)",
@@ -6233,13 +6520,12 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
                 Configs.ResetToBuiltIn(state);
             }
 
+            RunUpdateSafetyChecks(Emit, Check);
+
             // Put the user's settings file back exactly as it was before the run.
-            try
-            {
-                if (userConfigBackup != null) File.WriteAllText(userConfigPath, userConfigBackup);
-                else if (File.Exists(userConfigPath)) File.Delete(userConfigPath);
-            }
-            catch { }
+            RestoreUserConfig();
+            AppDomain.CurrentDomain.ProcessExit -= onProcessExitRestore;
+            AppDomain.CurrentDomain.UnhandledException -= onCrashRestore;
 
             WindowsSystemHooks.Shutdown(state);
 
@@ -6263,6 +6549,185 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
             Emit($"\nSummary: {passed} passed, {failed} failed.");
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "selftest_report.txt"), sb.ToString());
             File.WriteAllText("selftest_report.txt", sb.ToString());
+            return failed == 0 ? 0 : 1;
+        }
+
+        /// <summary>
+        /// Pure update-safety checks shared by --self-test and the CI-style --unit-test.
+        /// Does not open windows, touch the network or modify settings.
+        /// </summary>
+        private static void RunUpdateSafetyChecks(Action<string> Emit, Action<string, bool> Check)
+        {
+            // Update safety: update bytes are only trusted when they match the
+            // SHA-256 digest GitHub publishes for the release asset, and only
+            // HTTPS URLs on GitHub hosts can be downloaded.
+            {
+                string probeDir = Path.Combine(Path.GetTempPath(), "openpixel-selftest-update-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(probeDir);
+                    byte[] payload = Encoding.UTF8.GetBytes("openpixel-update-safety-test-payload\n");
+                    string payloadPath = Path.Combine(probeDir, "update.bin");
+                    File.WriteAllBytes(payloadPath, payload);
+                    string expectedHex = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant();
+
+                    bool parsedGood = UpdateVerification.TryParseSha256Digest("sha256:" + expectedHex.ToUpperInvariant(), out string parsedHex) &&
+                                      parsedHex == expectedHex;
+                    bool parsedBad = !UpdateVerification.TryParseSha256Digest("md5:" + expectedHex, out _) &&
+                                     !UpdateVerification.TryParseSha256Digest("sha256:" + expectedHex.Substring(1), out _) &&
+                                     !UpdateVerification.TryParseSha256Digest("sha256:" + new string('z', 64), out _) &&
+                                     !UpdateVerification.TryParseSha256Digest("", out _) &&
+                                     !UpdateVerification.TryParseSha256Digest(null, out _);
+                    Check("Update safety: sha256 asset digests parse and malformed digests are rejected",
+                          parsedGood && parsedBad);
+
+                    bool urlGood = UpdateVerification.IsAllowedDownloadUrl("https://github.com/Swuarez/OpenPixel/releases/download/v1/openpixel.exe") &&
+                                   UpdateVerification.IsAllowedDownloadUrl("https://release-assets.githubusercontent.com/github-production-release-asset/file") &&
+                                   UpdateVerification.IsAllowedDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset/file");
+                    bool urlBad = !UpdateVerification.IsAllowedDownloadUrl("http://github.com/Swuarez/OpenPixel/releases/download/v1/openpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://evil.example/openpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://github.com.evil.example/openpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://evilgithubusercontent.com/openpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://github.com:8443/openpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://user@github.com/openpixel.exe");
+                    Check("Update safety: downloads are limited to HTTPS GitHub hosts", urlGood && urlBad);
+
+                    bool hashOk = string.Equals(UpdateVerification.ComputeSha256Hex(payloadPath), expectedHex, StringComparison.OrdinalIgnoreCase);
+                    bool verifyOk = UpdateVerification.VerifyFile(payloadPath, payload.Length, expectedHex, out string okError) && okError.Length == 0;
+                    string flipped = (expectedHex[0] == '0' ? "1" : "0") + expectedHex.Substring(1);
+                    bool verifyBadHash = !UpdateVerification.VerifyFile(payloadPath, payload.Length, flipped, out string badHashError) && badHashError.Length > 0;
+                    bool verifyBadSize = !UpdateVerification.VerifyFile(payloadPath, payload.Length + 1, expectedHex, out string badSizeError) && badSizeError.Length > 0;
+                    bool verifyBadDigest = !UpdateVerification.VerifyFile(payloadPath, payload.Length, "not-a-digest", out _);
+
+                    string emptyPath = Path.Combine(probeDir, "empty.bin");
+                    File.WriteAllBytes(emptyPath, Array.Empty<byte>());
+                    bool verifyEmpty = !UpdateVerification.VerifyFile(emptyPath, 0, expectedHex, out string emptyError) && emptyError.Length > 0;
+                    bool verifyMissing = !UpdateVerification.VerifyFile(Path.Combine(probeDir, "missing.bin"), payload.Length, expectedHex, out string missingError) && missingError.Length > 0;
+                    Check("Update safety: file SHA-256 and size must match the release digest",
+                          hashOk && verifyOk && verifyBadHash && verifyBadSize && verifyBadDigest && verifyEmpty && verifyMissing);
+                }
+                catch (Exception ex)
+                {
+                    Emit("[METRIC] Update safety probe error: " + ex.GetType().Name + ": " + ex.Message);
+                    Check("Update safety: file SHA-256 and size must match the release digest", false);
+                }
+                finally
+                {
+                    try { if (Directory.Exists(probeDir)) Directory.Delete(probeDir, recursive: true); } catch { }
+                }
+            }
+
+            // Update safety: releases are read from this fork only, and each chosen
+            // asset carries its published SHA-256 digest into the updater.
+            {
+                bool forkSource = string.Equals(AutoUpdater.RepoOwner, "Swuarez", StringComparison.OrdinalIgnoreCase) &&
+                                  string.Equals(AutoUpdater.RepoName, "OpenPixel", StringComparison.OrdinalIgnoreCase);
+                Check("Update safety: releases come from the Swuarez/OpenPixel fork, not upstream", forkSource);
+
+                string hexA = new string('a', 64);
+                string hexB = new string('B', 64);
+                string hexC = new string('C', 64);
+                string releasesJson =
+                    "[" +
+                    "{\"tag_name\":\"v0.9.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-17T10:00:00Z\",\"body\":\"Notes\"," +
+                    "\"assets\":[" +
+                    "{\"name\":\"main.apk\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.9.0/main.apk\",\"size\":123,\"digest\":\"sha256:" + hexA + "\"}," +
+                    "{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.9.0/openpixel.exe\",\"size\":456,\"digest\":\"sha256:" + hexB + "\"}" +
+                    "]}," +
+                    "{\"tag_name\":\"v0.8.0\",\"draft\":true,\"prerelease\":false,\"assets\":[{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.8.0/openpixel.exe\",\"size\":10,\"digest\":\"sha256:" + hexA + "\"}]}," +
+                    "{\"tag_name\":\"v0.7.0\",\"draft\":false,\"prerelease\":true,\"assets\":[{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.7.0/openpixel.exe\",\"size\":10,\"digest\":\"sha256:" + hexA + "\"}]}," +
+                    "{\"tag_name\":\"v0.6.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-01T10:00:00Z\",\"body\":\"\"," +
+                    "\"assets\":[" +
+                    "{\"name\":\"openpixel.zip\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.6.0/openpixel.zip\",\"size\":789,\"digest\":\"sha256:" + hexC + "\"}," +
+                    "{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.6.0/openpixel.exe\",\"size\":790,\"digest\":\"sha256:" + hexA + "\"}" +
+                    "]}," +
+                    "{\"tag_name\":\"v0.5.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-01T10:00:00Z\",\"body\":\"\"," +
+                    "\"assets\":[" +
+                    "{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.5.0/openpixel.exe\",\"size\":999,\"digest\":\"sha256:short\"}," +
+                    "{\"name\":\"main.apk\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.5.0/main.apk\",\"size\":5,\"digest\":\"sha256:" + hexA + "\"}" +
+                    "]}" +
+                    "]";
+                var parsedReleases = AutoUpdater.ParseReleasesJson(releasesJson);
+                bool parsedShape = parsedReleases != null && parsedReleases.Count == 3 &&
+                                   parsedReleases[0].Tag == "v0.9.0" && parsedReleases[0].IsZip == false &&
+                                   parsedReleases[0].SizeBytes == 456 && parsedReleases[0].Sha256 == hexB.ToLowerInvariant() &&
+                                   parsedReleases[1].Tag == "v0.6.0" && parsedReleases[1].IsZip == true &&
+                                   parsedReleases[1].SizeBytes == 789 && parsedReleases[1].Sha256 == hexC.ToLowerInvariant() &&
+                                   parsedReleases[2].Tag == "v0.5.0" && parsedReleases[2].Sha256.Length == 0;
+                bool emptyParsed = AutoUpdater.ParseReleasesJson("[]")?.Count == 0 &&
+                                   AutoUpdater.ParseReleasesJson("{}") == null;
+                Check("Update safety: release parsing skips drafts/prereleases and keeps the chosen asset's digest",
+                      parsedShape && emptyParsed);
+
+                string first = parsedReleases != null && parsedReleases.Count > 0 ? parsedReleases[0].Sha256 : "";
+                long firstSize = parsedReleases != null && parsedReleases.Count > 0 ? parsedReleases[0].SizeBytes : 0;
+                bool verified = UpdateVerification.VerifyFile(Path.Combine(Path.GetTempPath(), "openpixel-selftest-update-missing.bin"),
+                                                              firstSize, first, out _) == false;
+                Check("Update safety: a missing update file never passes digest verification", verified);
+            }
+        }
+
+        /// <summary>
+        /// Fast, deterministic checks for CI (no windows, clipboard, network or settings changes).
+        /// </summary>
+        private static int RunUnitTests()
+        {
+            var sb = new StringBuilder();
+            int passed = 0, failed = 0;
+
+            void Emit(string line)
+            {
+                sb.AppendLine(line);
+                Console.WriteLine(line);
+                Console.Out.Flush();
+            }
+
+            void Check(string name, bool cond)
+            {
+                if (cond) ++passed; else ++failed;
+                Emit(cond ? $"[PASS] {name}" : $"[FAIL] {name}");
+            }
+
+            RunUpdateSafetyChecks(Emit, Check);
+
+            bool newer = AutoUpdater.IsNewerVersion("v0.5.152", "0.5.151") &&
+                         AutoUpdater.IsNewerVersion("0.6.0", "v0.5.151") &&
+                         !AutoUpdater.IsNewerVersion("v0.5.151", "0.5.151") &&
+                         !AutoUpdater.IsNewerVersion("v0.5.150", "0.5.151") &&
+                         AutoUpdater.IsNewerVersion("v0.5.152-beta", "0.5.151");
+            Check("Version comparison orders releases correctly", newer);
+
+            DateTime t0 = new(2026, 12, 17, 12, 0, 0);
+            bool minuteMath =
+                IslandMainForm.MillisecondsUntilNextMinute(t0) == 60000 &&
+                IslandMainForm.MillisecondsUntilNextMinute(t0.AddSeconds(59).AddMilliseconds(500)) == 500 &&
+                IslandMainForm.MillisecondsUntilNextMinute(t0.AddMilliseconds(1)) == 59999 &&
+                IslandMainForm.MillisecondsToNextMinuteWake(t0) == 60020 &&
+                IslandMainForm.MillisecondsToNextMinuteWake(t0.AddSeconds(59)) == 1020 &&
+                IslandMainForm.MillisecondsToNextMinuteWake(t0.AddSeconds(59).AddMilliseconds(999)) == 21;
+            bool crossesMinute = true;
+            foreach (int ms in new[] { 0, 1, 500, 30000, 59000, 59999 })
+            {
+                DateTime sample = t0.AddMilliseconds(ms);
+                DateTime wake = sample.AddMilliseconds(IslandMainForm.MillisecondsToNextMinuteWake(sample));
+                if (wake.Ticks / TimeSpan.TicksPerMinute != sample.Ticks / TimeSpan.TicksPerMinute + 1)
+                    crossesMinute = false;
+            }
+            bool clockWidgets =
+                IslandMainForm.IsMinuteClockWidgetId("dayclock") &&
+                IslandMainForm.IsMinuteClockWidgetId("flipclock") &&
+                IslandMainForm.IsMinuteClockWidgetId("clock") &&
+                IslandMainForm.IsMinuteClockWidgetId("worldclock") &&
+                !IslandMainForm.IsMinuteClockWidgetId("analogclock") &&
+                !IslandMainForm.IsMinuteClockWidgetId("calendar") &&
+                !IslandMainForm.IsMinuteClockWidgetId("stats") &&
+                !IslandMainForm.IsMinuteClockWidgetId(null) &&
+                !IslandMainForm.IsMinuteClockWidgetId("");
+            Check("Still clock schedule wakes right after the next minute boundary", minuteMath && crossesMinute);
+            Check("Only minute-precision clock widgets can sleep to the minute boundary", clockWidgets);
+
+            Emit($"\nSummary: {passed} passed, {failed} failed.");
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "unit_test_report.txt"), sb.ToString());
             return failed == 0 ? 0 : 1;
         }
     }

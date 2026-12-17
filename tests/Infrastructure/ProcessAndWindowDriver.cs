@@ -164,9 +164,26 @@ public static class ProcessAndWindowDriver
         return DefaultOpenPixelPorts.Where(active.Contains).ToArray();
     }
 
-    public static void TerminateAllOpenPixelInstances()
+    private const string AllowKillEnvVar = "OPENPIXEL_E2E_ALLOW_KILL";
+    private static bool _suiteMayTerminate = false;
+
+    public static bool TerminateAllOpenPixelInstances(bool force = false)
     {
-        foreach (Process proc in Process.GetProcessesByName("OpenPixel"))
+        Process[] running = Process.GetProcessesByName("OpenPixel");
+        if (running.Length == 0) return true;
+
+        // Never silently kill an app the suite did not start (usually the user's
+        // installed copy). The suite may only terminate once it has launched its
+        // own instance, or when the explicit opt-in environment variable is set.
+        bool allowed = force || _suiteMayTerminate || string.Equals(
+            Environment.GetEnvironmentVariable(AllowKillEnvVar), "1", StringComparison.OrdinalIgnoreCase);
+        if (!allowed)
+        {
+            foreach (Process proc in running) proc.Dispose();
+            return false;
+        }
+
+        foreach (Process proc in running)
         {
             try
             {
@@ -180,6 +197,7 @@ public static class ProcessAndWindowDriver
             }
         }
         RestoreWindowsNativeTaskbar();
+        return true;
     }
 
     public static async Task<GuiSession> StartGuiSessionAsync(
@@ -191,7 +209,19 @@ public static class ProcessAndWindowDriver
         IReadOnlyList<int> preExisting = GetRunningOpenPixelPids();
         if (ensureExclusivePorts && (preExisting.Count > 0 || GetBoundOpenPixelPorts().Count > 0))
         {
-            TerminateAllOpenPixelInstances();
+            // Never silently kill a user's running app (often the installed copy).
+            // The E2E suite may only terminate instances when explicitly allowed.
+            bool allowKill = string.Equals(
+                Environment.GetEnvironmentVariable(AllowKillEnvVar),
+                "1",
+                StringComparison.OrdinalIgnoreCase);
+            if (preExisting.Count > 0 && !allowKill)
+            {
+                throw new InvalidOperationException(
+                    $"OpenPixel is already running (PID {string.Join(", ", preExisting)}). " +
+                    "Close it before running the E2E suite, or set OPENPIXEL_E2E_ALLOW_KILL=1 to let the suite terminate it.");
+            }
+            TerminateAllOpenPixelInstances(force: true);
             var portDeadline = DateTime.UtcNow.AddMilliseconds(3000);
             while (DateTime.UtcNow < portDeadline && GetBoundOpenPixelPorts().Count > 0)
             {
@@ -210,6 +240,7 @@ public static class ProcessAndWindowDriver
         var proc = Process.Start(psi)
             ?? throw new InvalidOperationException($"Failed to start GUI session: {TestWorkspace.OpenPixelExePath}");
 
+        _suiteMayTerminate = true;
         var session = new GuiSession(proc, preExisting);
         try
         {
