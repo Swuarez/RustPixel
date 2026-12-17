@@ -109,6 +109,8 @@ namespace OpenPixel.Rendering
 
                     _oldBitmap = Win32Layered.SelectObject(_memDc, _dibBitmap);
                     _managedSurface = new Bitmap(widthPx, heightPx, widthPx * 4, PixelFormat.Format32bppPArgb, _dibBits);
+                    // GDI+ gives the bitmap the system DPI (216 at 225%): point-sized fonts would come out 2.25x too big.
+                    _managedSurface.SetResolution(96.0f, 96.0f);
                     _g = Graphics.FromImage(_managedSurface);
                     _surfaceW = widthPx;
                     _surfaceH = heightPx;
@@ -907,6 +909,79 @@ namespace OpenPixel.Rendering
             _g.FillEllipse(_paintBrush, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
         }
 
+        // Runs draw clipped to the horizontal band between top and bottom.
+        public void DrawInBand(float top, float bottom, Action draw)
+        {
+            if (_g == null || bottom <= top) return;
+            var saved = _g.Save();
+            _g.IntersectClip(new RectangleF(-10000.0f, top, 20000.0f, bottom - top));
+            draw();
+            _g.Restore(saved);
+        }
+
+        // Speaker on a 24-unit grid: waves fade and grow in with the level; slash01 draws the mute stroke.
+        public void DrawVolumeLevelIcon(float cx, float cy, float sizeDip, float level01, float slash01, Color color)
+        {
+            if (_g == null) return;
+            float u = sizeDip / 24.0f;
+            PointF At(float x, float y) => new(cx + (x - 12.0f) * u, cy + (y - 12.0f) * u);
+            float slash = Math.Clamp(slash01, 0.0f, 1.0f);
+            PointF from = At(2.0f, 3.0f);
+            PointF to = At(2.0f + 17.0f * slash, 3.0f + 18.0f * slash);
+
+            var saved = _g.Save();
+            if (slash > 0.05f)
+            {
+                // Leave a gap around the slash so it stays readable over the speaker.
+                using var gap = new GraphicsPath();
+                gap.AddLine(from, to);
+                using var wide = new Pen(Color.Black, 5.0f * u);
+                gap.Widen(wide);
+                using var cut = new Region(gap);
+                _g.ExcludeClip(cut);
+            }
+            var body = new[] { At(2.5f, 9), At(6, 9), At(11, 4.5f), At(11, 19.5f), At(6, 15), At(2.5f, 15) };
+            _paintBrush.Color = ApplyOpacity(color);
+            _g.FillPolygon(_paintBrush, body);
+            using (var edge = new Pen(ApplyOpacity(color), 1.4f * u) { LineJoin = LineJoin.Round })
+                _g.DrawPolygon(edge, body);
+            _g.Restore(saved);
+
+            for (int i = 0; i < 3; ++i)
+            {
+                float shown = Math.Clamp((level01 - i / 3.0f) / 0.12f, 0.0f, 1.0f);
+                if (shown <= 0.01f) continue;
+                float radius = (3.3f + 3.4f * i) * u * (0.75f + 0.25f * shown);
+                using var wave = new Pen(ApplyOpacity(Color.FromArgb((int)(color.A * shown), color)), 1.9f * u)
+                    { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                PointF c = At(11.2f, 12.0f);
+                _g.DrawArc(wave, c.X - radius, c.Y - radius, radius * 2.0f, radius * 2.0f, -42.0f, 84.0f);
+            }
+            if (slash > 0.05f)
+            {
+                using var line = new Pen(ApplyOpacity(color), 1.9f * u) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                _g.DrawLine(line, from, to);
+            }
+        }
+
+        // Sun whose core and rays grow, turning slightly, as the brightness rises.
+        public void DrawBrightnessLevelIcon(float cx, float cy, float sizeDip, float level01, Color color)
+        {
+            if (_g == null) return;
+            float u = sizeDip / 24.0f;
+            float core = (3.0f + 1.6f * level01) * u;
+            FillCircle(cx, cy, core, color);
+            float inner = core + 2.4f * u;
+            float outer = inner + (0.2f + 3.0f * level01) * u;
+            using var ray = new Pen(ApplyOpacity(color), 1.9f * u) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            for (int i = 0; i < 8; ++i)
+            {
+                float angle = (i * 45.0f + level01 * 45.0f) * MathF.PI / 180.0f;
+                float dx = MathF.Cos(angle), dy = MathF.Sin(angle);
+                _g.DrawLine(ray, cx + dx * inner, cy + dy * inner, cx + dx * outer, cy + dy * outer);
+            }
+        }
+
         // Idle indicator: three dots that breathe and morph between circle,
         // squircle and diamond, exactly the kind of motion the site's HUD uses.
         public void DrawMorphingDots(float rightCenterX, float cy, float timeSec, Color color, int count = 3, float spacing = 6.4f)
@@ -1230,6 +1305,43 @@ namespace OpenPixel.Rendering
 
         public static double IconMs;
 
+        // Speaker and Wi-Fi glyphs on the original 24x24 Lucide grid (u = one grid unit).
+        private void DrawLucideSignal(string iconName, float cx, float cy, float u, Color color, float strokeWidth)
+        {
+            PointF At(float x, float y) => new(cx + (x - 12.0f) * u, cy + (y - 12.0f) * u);
+            using var pen = new Pen(ApplyOpacity(color), strokeWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            void Arc(float x, float y, float radius, float start, float sweep)
+            {
+                PointF c = At(x, y);
+                _g.DrawArc(pen, c.X - radius * u, c.Y - radius * u, radius * u * 2, radius * u * 2, start, sweep);
+            }
+
+            if (iconName == "wifi")
+            {
+                // Three arcs around the dot, nudged up so the whole glyph sits centred.
+                Arc(12, 19.5f, 15, 228.2f, 83.6f);
+                Arc(12, 19.5f, 10, 225.6f, 88.8f);
+                Arc(12, 19.5f, 5, 225.6f, 88.8f);
+                PointF dot = At(12, 19.5f);
+                FillCircle(dot.X, dot.Y, strokeWidth * 0.75f, color);
+                return;
+            }
+
+            _g.DrawPolygon(pen, new[]
+            {
+                At(11, 4.7f), At(11, 19.3f), At(6.4f, 15.6f), At(3, 15.6f), At(2.2f, 14.8f),
+                At(2.2f, 9.2f), At(3, 8.4f), At(6.4f, 8.4f)
+            });
+            if (iconName == "volume-x")
+            {
+                _g.DrawLine(pen, At(16, 9), At(22, 15));
+                _g.DrawLine(pen, At(22, 9), At(16, 15));
+                return;
+            }
+            Arc(12, 12, 5, -36.9f, 73.8f);
+            if (iconName != "volume1") Arc(13, 12, 9, -45, 90);
+        }
+
         public void DrawLucideIcon(string iconName, float cx, float cy, float sizeDip, Color color, float strokeWidth = 1.75f)
         {
             if (_g == null) return;
@@ -1369,46 +1481,8 @@ namespace OpenPixel.Rendering
                 case "volume-2":
                 case "volume1":
                 case "volume-x":
-                {
-                    using var spkPath = new GraphicsPath();
-                    spkPath.AddPolygon(new[]
-                    {
-                        new PointF(cx - r * 0.72f, cy - r * 0.28f),
-                        new PointF(cx - r * 0.36f, cy - r * 0.28f),
-                        new PointF(cx - r * 0.04f, cy - r * 0.58f),
-                        new PointF(cx - r * 0.04f, cy + r * 0.58f),
-                        new PointF(cx - r * 0.36f, cy + r * 0.28f),
-                        new PointF(cx - r * 0.72f, cy + r * 0.28f)
-                    });
-                    using var spkPen = new Pen(ApplyOpacity(color), strokeWidth)
-                    {
-                        StartCap = LineCap.Round,
-                        EndCap = LineCap.Round,
-                        LineJoin = LineJoin.Round
-                    };
-                    _g.DrawPath(spkPen, spkPath);
-                    if (iconName == "volume-x")
-                    {
-                        DrawLine(cx + r * 0.26f, cy - r * 0.26f, cx + r * 0.76f, cy + r * 0.26f, color, strokeWidth);
-                        DrawLine(cx + r * 0.76f, cy - r * 0.26f, cx + r * 0.26f, cy + r * 0.26f, color, strokeWidth);
-                    }
-                    else
-                    {
-                        _g.DrawArc(spkPen, cx + r * 0.00f, cy - r * 0.34f, r * 0.42f, r * 0.68f, -52, 104);
-                        if (iconName == "volume-2" || iconName == "volume")
-                            _g.DrawArc(spkPen, cx + r * 0.10f, cy - r * 0.60f, r * 0.66f, r * 1.20f, -52, 104);
-                    }
-                    break;
-                }
                 case "wifi":
-                    using (var wfPen = new Pen(ApplyOpacity(color), strokeWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                    {
-                        float dotY = cy + r * 0.52f;
-                        _g.DrawArc(wfPen, cx - r * 0.92f, dotY - r * 1.22f, r * 1.84f, r * 1.84f, 225, 90);
-                        _g.DrawArc(wfPen, cx - r * 0.62f, dotY - r * 0.90f, r * 1.24f, r * 1.24f, 225, 90);
-                        _g.DrawArc(wfPen, cx - r * 0.34f, dotY - r * 0.58f, r * 0.68f, r * 0.68f, 225, 90);
-                    }
-                    FillCircle(cx, cy + r * 0.54f, r * 0.13f, color);
+                    DrawLucideSignal(iconName, cx, cy, sizeDip / 24.0f, color, strokeWidth);
                     break;
                 case "bluetooth":
                     DrawLine(cx, cy - r * 0.78f, cx, cy + r * 0.78f, color, strokeWidth);
@@ -1737,22 +1811,29 @@ namespace OpenPixel.Rendering
 
             // 4-module quiet zone is required for reliable camera scanning.
             int n = qr.Size;
-            float cell = sizeDip / (n + 8.0f);
+            // Work in whole DEVICE pixels with no anti-aliasing: fractional module edges at 225% blur the code and break scanning.
+            float sc = _dpiScale;
+            int totalPx = (int)MathF.Floor(sizeDip * sc);
+            int cellPx = Math.Max(1, totalPx / (n + 8));
+            int originX = (int)MathF.Round(left * sc) + (totalPx - cellPx * n) / 2;
+            int originY = (int)MathF.Round(top * sc) + (totalPx - cellPx * n) / 2;
             using var brush = new SolidBrush(fgColor);
-            for (int y = 0; y < n; ++y)
+            var state = _g.Save();
+            try
             {
-                for (int x = 0; x < n; ++x)
+                _g.ResetTransform();
+                _g.SmoothingMode = SmoothingMode.None;
+                _g.PixelOffsetMode = PixelOffsetMode.None;
+                for (int y = 0; y < n; ++y)
                 {
-                    if (!qr.Modules[y, x]) continue;
-                    float x0 = left + (x + 4) * cell;
-                    float y0 = top + (y + 4) * cell;
-                    float x1 = left + (x + 5) * cell;
-                    float y1 = top + (y + 5) * cell;
-                    float rx0 = MathF.Floor(x0), ry0 = MathF.Floor(y0);
-                    float rx1 = MathF.Ceiling(x1), ry1 = MathF.Ceiling(y1);
-                    _g.FillRectangle(brush, rx0, ry0, Math.Max(1.0f, rx1 - rx0), Math.Max(1.0f, ry1 - ry0));
+                    for (int x = 0; x < n; ++x)
+                    {
+                        if (!qr.Modules[y, x]) continue;
+                        _g.FillRectangle(brush, originX + x * cellPx, originY + y * cellPx, cellPx, cellPx);
+                    }
                 }
             }
+            finally { _g.Restore(state); }
         }
 
         // The regions of the frame that was on screen before this one. A click that

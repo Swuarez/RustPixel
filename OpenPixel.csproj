@@ -19,6 +19,10 @@
     <ApplicationIcon>assets\brand\OpenPixel.ico</ApplicationIcon>
     <!-- Keep JIT execution identical between dev builds and single-file self-contained releases -->
     <PublishReadyToRun>false</PublishReadyToRun>
+    <!-- JIT methods fully optimized on first call instead of a background worker
+         re-compiling hot methods during the first seconds the app is idle. That
+         background tiered worker burned more CPU than the idle island itself. -->
+    <TieredCompilation>false</TieredCompilation>
     <!-- Return freed heap segments promptly to Windows so idle RAM stays low -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>

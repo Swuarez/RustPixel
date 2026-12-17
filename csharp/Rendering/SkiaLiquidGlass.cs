@@ -295,7 +295,7 @@ half4 main(float2 fragCoord) {
             int capW = Math.Clamp(targetBounds.Width, 16, 3840);
             int capH = Math.Clamp(targetBounds.Height, 16, 2160);
             Task.Run(() =>
-            { try { IslandMainForm.JobThreads[Environment.CurrentManagedThreadId] = "live-wallpaper"; } catch { }
+            { try { IslandMainForm.JobThreads[WindowsSystemHooks.CurrentOsThreadId()] = "live-wallpaper"; } catch { }
                 Bitmap compact = null;
                 long liveStart = Environment.TickCount64;
                 try { CaptureThreadIds[WindowsSystemHooks.CurrentOsThreadId()] = 1; } catch { }
@@ -1118,6 +1118,18 @@ half4 main(float2 fragCoord) {
                         return true;
                     }
                     return false;
+                }
+
+                // A still open island keeps the glass it already has: slice the cached
+                // zone without asking the screen DC or re-hashing the capture buffer.
+                // The capture path below still runs on the next frame that needs a new
+                // picture (BackdropFrozen turns off the moment anything moves).
+                if (BackdropFrozen && zoneCovers && surfaceTheme == _lastTheme &&
+                    MathF.Abs(safeBlur - _lastBlur) < 0.4f &&
+                    MathF.Abs(cornerSheen - _lastSheen) < 0.01f)
+                {
+                    DrawZoneSlice(targetGraphics, screenRect, dipX, dipY, dipW, dipH);
+                    return true;
                 }
 
                 float refreshMs = minRefreshIntervalMs > 0.0f

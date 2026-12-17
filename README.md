@@ -217,6 +217,11 @@
 4. In **Safari**, tap the **three dots (`···`) / Share** button → tap **Add to Home Screen** → tap **Add**. Launch **OpenPixel** from your Home Screen anytime like a native app.
 5. *(Optional — Auto-Forward SMS & Email Verification Codes)*: Inside the iPhone app, open **PC → Verification Codes (SMS & All Emails)** and tap **Copy Shortcuts URL**. Open the built-in Apple **Shortcuts** app → **Automation → `+` → Message** *(or Email)* → set to **Run Immediately** → add **Get Contents of URL** and paste your link with **Shortcut Input** attached after `text=`.
 
+### Download, antivirus & SmartScreen notes
+
+- **Download does not start (#19)**: open the [latest release page](https://github.com/JustNightt/OpenPixel/releases/latest) directly and click the `openpixel.exe` asset (about 68 MB), or try another browser / pause a download manager. The asset is also available from the release's expanded **Assets** list. Android users download `main.apk` from the same page.
+- **Antivirus / SmartScreen warnings (#22)**: release binaries are currently unsigned (no paid Authenticode certificate) and bundle the .NET 10 runtime, SkiaSharp, WebView2 loader, and the Rust `openpixel_native` engine into one executable. That combination, plus keyboard hooks and overlay automation, occasionally trips heuristic detections such as Kaspersky `UDS:Trojan.Win32.Agent`, Palo Alto `Generic.ml`, or Rising `Trojan.Agent!8.B1E` on VirusTotal. Download only from the official Releases page; if your antivirus quarantines the file, restore it and report the false positive to your antivirus vendor or Microsoft Defender. Authenticode code signing is the long-term fix.
+
 ---
 
 ## Community & Contributing

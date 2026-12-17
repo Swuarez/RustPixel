@@ -84,6 +84,8 @@ namespace OpenPixel.UI
         private float _maxScroll = 0.0f;
 
         private bool _draggingTitlebar = false;
+        private bool _maximized = false;
+        private Rectangle _preMaximizeBounds = Rectangle.Empty;
         private int _dragOffX, _dragOffY;
         private long _lastDiscordJoinMs = 0;
 
@@ -317,6 +319,40 @@ namespace OpenPixel.UI
         private string _dragModuleName = "";
         private string _dragModuleSub = "";
 
+        // The Settings window is borderless, so Windows does not offer its own
+        // maximize box. Toggle between the saved floating bounds and the monitor
+        // work area (so the taskbar stays visible) from the title button or a
+        // title-bar double-click.
+        public void ToggleMaximize()
+        {
+            if (IsDisposed) return;
+            Rectangle work = Screen.FromControl(this).WorkingArea;
+            if (!_maximized)
+            {
+                _preMaximizeBounds = Bounds;
+                _maximized = true;
+                Bounds = work;
+            }
+            else
+            {
+                _maximized = false;
+                Rectangle restore = !_preMaximizeBounds.IsEmpty ? _preMaximizeBounds : _normalBounds;
+                if (restore.IsEmpty || restore.Width < 600 || restore.Height < 400)
+                {
+                    work = Screen.FromControl(this).WorkingArea;
+                    int w = Math.Min(860, (int)(work.Width * 0.90f));
+                    int h = Math.Min(620, (int)(work.Height * 0.88f));
+                    restore = new Rectangle(work.Left + (work.Width - w) / 2, work.Top + (work.Height - h) / 2, w, h);
+                }
+                Bounds = restore;
+            }
+            _normalBounds = _maximized ? _preMaximizeBounds : Bounds;
+            _bgCacheBounds = Rectangle.Empty;
+            _lastAnimMs = Environment.TickCount64;
+            if (!_animTimer.Enabled) _animTimer.Start();
+            RenderNow();
+        }
+
         public void DismissWithSwallow()
         {
             FlushPendingSave();
@@ -330,7 +366,7 @@ namespace OpenPixel.UI
             _renderer.ClearActiveDrag();
             if (Capture) Capture = false;
             if (!Visible) return;
-            if (!_swallowing && Width >= 600 && Height >= 400) _normalBounds = Bounds;
+            if (!_swallowing && !_maximized && Width >= 600 && Height >= 400) _normalBounds = Bounds;
             if (_state.Settings.ReduceMotion)
             {
                 _swallowing = false;
@@ -354,7 +390,11 @@ namespace OpenPixel.UI
                 _dragModulePid = null;
                 Cursor = Cursors.Default;
                 _renderer.ClearActiveDrag();
-                if (!_normalBounds.IsEmpty && _normalBounds.Width >= 600 && _normalBounds.Height >= 400)
+                if (_maximized)
+                {
+                    Bounds = Screen.FromControl(this).WorkingArea;
+                }
+                else if (!_normalBounds.IsEmpty && _normalBounds.Width >= 600 && _normalBounds.Height >= 400)
                     Bounds = _normalBounds;
                 else if (Width >= 600 && Height >= 400)
                     _normalBounds = Bounds;
@@ -519,6 +559,27 @@ namespace OpenPixel.UI
                     _cfgFocus = 0;
                     _cfgRenameIdx = -1;
                     RequestRender();
+                    e.Handled = true;
+                    return;
+                }
+            }
+            if (_recordingShortcutIdx < 0 && _cfgFocus == 0 && !_searchFocused && _maxScroll > 1.0f)
+            {
+                float pageTop = _state.ActiveSettingsCat == SettingsCategory.Appearance ? 272.0f : ViewTop;
+                float page = Math.Max(120.0f, LogicalHeight - ViewBottomPad - pageTop);
+                bool scrolled = true;
+                switch (e.KeyCode)
+                {
+                    case Keys.PageDown: _scrollTarget = Math.Clamp(_scrollTarget + page, 0.0f, _maxScroll); break;
+                    case Keys.PageUp: _scrollTarget = Math.Clamp(_scrollTarget - page, 0.0f, _maxScroll); break;
+                    case Keys.Home: _scrollTarget = 0.0f; break;
+                    case Keys.End: _scrollTarget = _maxScroll; break;
+                    default: scrolled = false; break;
+                }
+                if (scrolled)
+                {
+                    _lastAnimMs = Environment.TickCount64;
+                    if (!_animTimer.Enabled) _animTimer.Start();
                     e.Handled = true;
                     return;
                 }
@@ -842,7 +903,8 @@ namespace OpenPixel.UI
             if (_swallowing && _windowReveal <= 0.015f)
             {
                 _swallowing = false;
-                if (!_normalBounds.IsEmpty) Bounds = _normalBounds;
+                if (_maximized && !_preMaximizeBounds.IsEmpty) Bounds = _preMaximizeBounds;
+                else if (!_normalBounds.IsEmpty) Bounds = _normalBounds;
                 Hide();
                 return;
             }
@@ -1134,6 +1196,14 @@ namespace OpenPixel.UI
                 _renderer.DrawTextStr("OpenPixel", new RectangleF(48, 10, 96, 26), 13.0f, true, Color.FromArgb(255, 245, 245, 247));
                 _renderer.DrawTextStr(AppVersionString, new RectangleF(134, 12, 92, 24), 9.0f, false, Color.FromArgb(255, 120, 120, 126), mono: true);
 
+                // Window buttons: maximize/restore sits beside close so the borderless window is still obvious to resize.
+                var maxBtn = new RectangleF(LW - 68, 10, 26, 26);
+                float maxHover = GetHover("btn-maximize", _renderer.IsHovered(maxBtn, _mouseX, _mouseY));
+                if (maxHover > 0.01f)
+                    _renderer.FillRoundedRect(maxBtn, 7, Color.FromArgb((int)(34 * maxHover), 255, 255, 255));
+                DrawMaximizeGlyph(maxBtn, Mix(Color.FromArgb(255, 158, 158, 164), Color.White, maxHover), _maximized);
+                _renderer.AddHitRegion("settings-maximize", maxBtn, ToggleMaximize);
+
                 var closeBtn = new RectangleF(LW - 38, 10, 26, 26);
                 float closeHover = GetHover("btn-close", _renderer.IsHovered(closeBtn, _mouseX, _mouseY));
                 if (closeHover > 0.01f)
@@ -1409,7 +1479,7 @@ namespace OpenPixel.UI
                         float surfaceH = CardHeight(
                             SegH, SliderH, SliderH, SliderH, SliderH, SliderH, SliderH, SegH, HairH,   // shape, sizes, idle length, idle width, font, top icon size, motion
                             22.0f, 46.0f, 82.0f,                           // Surface title, copy, theme pills
-                            SliderH, SegH,                                 // glass blur, accent palette
+                            SliderH, SliderH, SegH,                        // glass blur, glass clarity, accent palette
                             24.0f, 38.0f, 78.0f,                           // Font title, copy, font pills
                             SegH, HairH, SliderH);                         // card background, corners
                         Card(py, surfaceH, paneX, paneW, cardBg, hairline);
@@ -2538,14 +2608,14 @@ namespace OpenPixel.UI
 
                         if (s.PcDeckEnabled && _state.IsNetworkPrivate)
                         {
-                            Card(py, 180.0f, paneX, paneW, cardBg, hairline);
+                            Card(py, 264.0f, paneX, paneW, cardBg, hairline);
                             string qrPayload = LocalNetworkServers.BuildDeckPairingQrPayload(_state);
-                            _renderer.DrawQrCode(qrPayload, paneX + 16, py + 16, 148, Color.FromArgb(255, 12, 12, 14), Color.FromArgb(255, 239, 237, 232));
-                            float deckTextX = paneX + 180;
-                            float deckTextW = paneW - 196;
+                            _renderer.DrawQrCode(qrPayload, paneX + 16, py + 16, 232, Color.FromArgb(255, 12, 12, 14), Color.FromArgb(255, 239, 237, 232));
+                            float deckTextX = paneX + 264;
+                            float deckTextW = paneW - 280;
                             _renderer.DrawTextStr($"Pairing code \u00B7 2 min", new RectangleF(deckTextX, py + 16, deckTextW, 16), 9.0f, true, contentTheme.TextFaint, mono: true);
                             _renderer.DrawTextStr(_state.ActivePairingCode, new RectangleF(deckTextX, py + 32, deckTextW, 30), 19.0f, true, contentTheme.Accent, mono: true);
-                            _renderer.DrawTextStr("Scan with OpenPixel Deck on the same Wi-Fi", new RectangleF(deckTextX, py + 64, deckTextW, 18), 10.0f, false, contentTheme.TextMuted);
+                            _renderer.DrawTextStr("Scan with the iPhone camera, then type the code", new RectangleF(deckTextX, py + 64, deckTextW, 18), 10.0f, false, contentTheme.TextMuted);
                             _renderer.DrawTextStr($"TLS pinned \u00B7 {_state.PairedDeckDevices.Count} phone(s)", new RectangleF(deckTextX, py + 82, deckTextW, 18), 9.5f, false, contentTheme.TextFaint);
 
                             SmallButton("New code", deckTextX, py + 106, 96, contentTheme, () =>
@@ -2553,12 +2623,12 @@ namespace OpenPixel.UI
                                 LocalNetworkServers.GenerateTwoMinutePairingCode(_state);
                                 RenderNow();
                             });
-                            SmallButton("Revoke all", deckTextX + 104, py + 106, 96, contentTheme, () =>
+                            SmallButton("Revoke all", deckTextX, py + 140, 96, contentTheme, () =>
                             {
                                 _state.PairedDeckDevices.Clear();
                                 RenderNow();
                             });
-                            py += 188.0f;
+                            py += 272.0f;
                         }
 
                         ToggleCard("Second screen (phone as an extra display)",
@@ -3044,15 +3114,25 @@ namespace OpenPixel.UI
                 if (_scrollTarget > _maxScroll) _scrollTarget = _maxScroll;
                 _renderer.G.Restore(clipState);
 
-                // Slim scroll indicator
+                // Slim scroll indicator — also a real draggable scrollbar on a wider invisible hit strip
                 if (_maxScroll > 1.0f)
                 {
                     float trackTop = viewTop + 2.0f;
                     float trackH = viewH - 4.0f;
                     float thumbH = Math.Max(36.0f, trackH * (viewH / (viewH + _maxScroll)));
                     float thumbY = trackTop + (trackH - thumbH) * (_maxScroll <= 0.0f ? 0.0f : Math.Clamp(_scrollShown / _maxScroll, 0.0f, 1.0f));
-                    _renderer.FillRoundedRect(new RectangleF(LW - 12, thumbY, 3.0f, thumbH), 1.5f,
-                        Color.FromArgb((int)(90 * Math.Max(_scrollBarFade, 0.35f)), 255, 255, 255));
+                    int thumbAlpha = (int)(110 + 130 * Math.Clamp((_scrollBarFade - 0.35f) / 0.65f, 0.0f, 1.0f));
+                    _renderer.FillRoundedRect(new RectangleF(LW - 13, thumbY, 4.0f, thumbH), 2.0f,
+                        Color.FromArgb(thumbAlpha, 255, 255, 255));
+                    var scrollHit = new RectangleF(LW - 22, trackTop, 20.0f, trackH);
+                    _renderer.AddHitRegion("settings-scrollbar", scrollHit, null, norm =>
+                    {
+                        _scrollTarget = Math.Clamp(norm * _maxScroll, 0.0f, _maxScroll);
+                        _scrollShown = _scrollTarget;
+                        _lastAnimMs = Environment.TickCount64;
+                        if (!_animTimer.Enabled) _animTimer.Start();
+                        RequestRender();
+                    }, verticalDrag: true);
                 }
 
                 // Floating language dropdown menu (rendered above clip)
@@ -4161,6 +4241,27 @@ namespace OpenPixel.UI
             _renderer.G.DrawLine(pen, cx + 4.5f, cy - 4.5f, cx - 4.5f, cy + 4.5f);
         }
 
+        private void DrawMaximizeGlyph(RectangleF rect, Color color, bool maximized)
+        {
+            float cx = rect.X + rect.Width * 0.5f;
+            float cy = rect.Y + rect.Height * 0.5f;
+            using var pen = new Pen(color, 1.35f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+            if (maximized)
+            {
+                _renderer.G.DrawRectangle(pen, cx - 2.5f, cy - 4.5f, 7.0f, 7.0f);
+                _renderer.G.DrawLines(pen, new[]
+                {
+                    new PointF(cx - 2.5f, cy - 2.5f), new PointF(cx - 4.5f, cy - 2.5f),
+                    new PointF(cx - 4.5f, cy + 2.5f), new PointF(cx + 0.5f, cy + 2.5f),
+                    new PointF(cx + 0.5f, cy + 0.5f)
+                });
+            }
+            else
+            {
+                _renderer.G.DrawRectangle(pen, cx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
+            }
+        }
+
         private void DrawChevronDown(float cx, float cy, Color color)
         {
             using var pen = new Pen(color, 1.35f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
@@ -4503,6 +4604,12 @@ namespace OpenPixel.UI
                 if (!_animTimer.Enabled) _animTimer.Start();
                 RequestRender();
             }
+            if (e.Button == MouseButtons.Left && e.Clicks >= 2 &&
+                ly < TopBarHeight && lx < LogicalWidth - 74)
+            {
+                ToggleMaximize();
+                return;
+            }
             bool handled = false;
             if (e.Button == MouseButtons.Right && _state.ActiveSettingsCat == SettingsCategory.Widgets)
             {
@@ -4585,7 +4692,7 @@ namespace OpenPixel.UI
                 RenderNow();
                 return;
             }
-            if (e.Button == MouseButtons.Left && ly < TopBarHeight && lx < LogicalWidth - 44)
+            if (e.Button == MouseButtons.Left && !_maximized && ly < TopBarHeight && lx < LogicalWidth - 74)
             {
                 Point pt = Cursor.Position;
                 _dragOffX = pt.X - Left;
@@ -4730,7 +4837,7 @@ namespace OpenPixel.UI
                 NotifyChanged();
                 RenderNow();
             }
-            if (wasDraggingTitle)
+            if (wasDraggingTitle && !_maximized)
             {
                 if (Width >= 600 && Height >= 400) _normalBounds = Bounds;
                 _bgCacheBounds = Rectangle.Empty;

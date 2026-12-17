@@ -282,6 +282,8 @@ namespace OpenPixel.UI
         // Milliseconds from "tab changed" to "new page drawn", and the last capture cost.
         public static long LastTabSwitchMs = -1;
         public static long WorstTabSwitchMs = -1;
+        public static double DbgGlassMs, DbgTabsMs, DbgBodyMs, DbgRimMs;
+        public static void ResetDbgBreakdown() { DbgGlassMs = DbgTabsMs = DbgBodyMs = DbgRimMs = 0.0; }
 
         /// <summary>
         /// Draws the given pages once into a throwaway surface, so the one-time font,
@@ -391,6 +393,7 @@ namespace OpenPixel.UI
                 // 1. Surface Fill: Exact Kyant0/AndroidLiquidGlass C# port covering the full
                 // flared notch silhouette — including the idling strip so it blurs its real background fast & efficiently.
                 bool drewGlass = false;
+                long brk0 = Stopwatch.GetTimestamp();
                 if (s.Theme == SurfaceTheme.LiquidGlass || s.Theme == SurfaceTheme.CandyGlass || s.Theme == SurfaceTheme.Acrylic)
                 {
                     float flare = (s.Edge == EdgePlacement.TopCenter && shapeNotch > 0.5f)
@@ -412,9 +415,10 @@ namespace OpenPixel.UI
                                          !state.ToastSpring.IsSettled() || !state.SlimIdleSpring.IsSettled();
                     // Keep blur & sheen parameters invariant across collapse-to-idle and audio animations so
                     // SkiaLiquidGlass slices smoothly from its persistent blurred zone without mid-animation recapture flashes!
-                    // Speed beats CPU: follow the real screen every frame while the glass
-                    // moves or the pointer is on it. An open, still island keeps its picture.
-                    float glassRefreshMs = (springsMoving || liveGlass) ? 33.0f : 120.0f;
+                    // Speed beats CPU on the springs themselves: while a spring moves the
+                    // persistent pre-blurred zone is sliced with no recapture. Once it settles,
+                    // hover/open refresh the picture at about 15 Hz, and a resting pill less.
+                    float glassRefreshMs = springsMoving ? 900.0f : (liveGlass ? 65.0f : 180.0f);
                     SkiaLiquidGlass.GlassClarity = s.GlassClarity;
                     drewGlass = r.RenderLiquidGlassBackdrop(
                         subScreen, glassL, top, glassW, collapsedShape ? Math.Max(height, 6.0f) : height,
@@ -444,6 +448,8 @@ namespace OpenPixel.UI
                     }
                 }
 
+                long brk1 = Stopwatch.GetTimestamp();
+                DbgGlassMs += Stopwatch.GetElapsedTime(brk0, brk1).TotalMilliseconds;
                 if (!drewGlass)
                 {
                     Color surfaceFill = s.Theme switch
@@ -508,18 +514,23 @@ namespace OpenPixel.UI
                 if (openAlpha > 0.02f)
                 {
                     r.Opacity = openAlpha;
+                    long brkT = Stopwatch.GetTimestamp();
                     RenderTopTabBar(r, state, left, top, width, theme, onOpenSettings);
+                    long brkTB = Stopwatch.GetTimestamp();
+                    DbgTabsMs += Stopwatch.GetElapsedTime(brkT, brkTB).TotalMilliseconds;
 
                     float bodyAlpha = openAlpha * panelAlpha;
                     if (bodyAlpha > 0.02f)
                     {
                         r.Opacity = bodyAlpha;
                         RenderActiveTabBody(r, state, left, top, width, height, theme, timeSec, onToggleDesktopWidget);
+                        DbgBodyMs += Stopwatch.GetElapsedTime(brkTB).TotalMilliseconds;
                     }
                     r.Opacity = 1.0f;
                 }
 
                 // Crisp 1.25px specular gradient rim shine along the notch edges across all themes
+                long brkR0 = Stopwatch.GetTimestamp();
                 if (s.HigherContrast)
                 {
                     using var rimPen = new Pen(Color.FromArgb(155, 255, 255, 255), 2.2f);
@@ -548,6 +559,7 @@ namespace OpenPixel.UI
                 {
                     RenderHoverTooltip(r, state, left, top, width, height);
                 }
+                DbgRimMs += Stopwatch.GetElapsedTime(brkR0).TotalMilliseconds;
 
                 r.G.Clip = prevClip;
 
@@ -942,12 +954,15 @@ namespace OpenPixel.UI
                 {
                     if (state.ToastPopupType == TopPopupType.Volume || state.ToastPopupType == TopPopupType.Brightness)
                     {
-                        r.DrawLucideIcon(state.ToastPopupType == TopPopupType.Volume ? "volume" : "sun", left + 20, cy, 14, theme.TextPrimary);
+                        bool isVolume = state.ToastPopupType == TopPopupType.Volume;
+                        float level = Math.Clamp((isVolume ? state.VolumeLevel : state.BrightnessLevel).Value, 0.0f, 1.0f);
+                        if (isVolume) r.DrawVolumeLevelIcon(left + 20, cy, 20, level, state.MuteSlash.Value, theme.TextPrimary);
+                        else r.DrawBrightnessLevelIcon(left + 20, cy, 20, level, theme.TextPrimary);
                         float trackL = left + 36, trackR = left + width - 48, trackW = Math.Max(20, trackR - trackL);
                         r.FillRoundedRect(new RectangleF(trackL, cy - 3, trackW, 6), 3, Color.FromArgb(46, 255, 255, 255));
-                        float fillW = trackW * Math.Clamp(state.ToastProgress01, 0.0f, 1.0f);
+                        float fillW = trackW * level;
                         if (fillW > 2) r.FillRoundedRect(new RectangleF(trackL, cy - 3, fillW, 6), 3, theme.TextPrimary);
-                        r.DrawTextStr(state.ToastTitle, new RectangleF(trackR + 4, top, 40, height), 11.0f, true, theme.TextPrimary, mono: true, hAlign: StringAlignment.Far);
+                        r.DrawTextStr($"{(int)MathF.Round(level * 100.0f)}%", new RectangleF(trackR + 4, top, 40, height), 11.0f, true, theme.TextPrimary, mono: true, hAlign: StringAlignment.Far);
                         return;
                     }
                     if (state.ToastPopupType == TopPopupType.Charging)
@@ -2015,10 +2030,8 @@ namespace OpenPixel.UI
                     float vx = L + 86.0f;
                     var muteBtn = new RectangleF(vx - 3.0f, top + 138.0f, 24.0f, 22.0f);
                     float muteHov = EaseHover(state, "m-mute", r.IsHovered(muteBtn, state.PointerDipX, state.PointerDipY));
-                    bool muted = state.MasterOutputMuted;
-                    float level = muted ? 0.0f : Math.Clamp(state.MasterVolume / 100.0f, 0.0f, 1.0f);
-                    r.DrawLucideIcon(level <= 0.001f ? "volume-x" : level > 0.5f ? "volume-2" : "volume1",
-                        vx + 9.0f, top + 149.0f, 15.0f,
+                    float level = Math.Clamp(state.VolumeLevel.Value, 0.0f, 1.0f);
+                    r.DrawVolumeLevelIcon(vx + 9.0f, top + 149.0f, 17.0f, level, state.MuteSlash.Value,
                         Color.FromArgb((int)((0.78f + 0.22f * muteHov) * 255), musicInk.R, musicInk.G, musicInk.B));
                     Color sliderCol = ResolveMusicSliderColor(state, theme);
                     var volTrack = new RectangleF(vx + 24.0f, top + 140.0f, 76.0f, 18.0f);
@@ -2028,7 +2041,11 @@ namespace OpenPixel.UI
                         Color.FromArgb(62, 255, 255, 255));
                     if (level > 0.0f)
                         r.FillRoundedRect(new RectangleF(vx + 24.0f, top + 149.0f - vh * 0.5f, Math.Max(vh, 76.0f * level), vh), vh * 0.5f, sliderCol);
-                    r.AddHitRegion("m-vol", volTrack, null, normX => WindowsSystemHooks.SetMasterVolume(state, normX * 100.0f, showPopup: false));
+                    r.AddHitRegion("m-vol", volTrack, null, normX =>
+                    {
+                        state.VolumeLevel.Snap(normX); // under the pointer, no easing
+                        WindowsSystemHooks.SetMasterVolume(state, normX * 100.0f, showPopup: false);
+                    });
                     r.AddHitRegion("m-mute", muteBtn, () => WindowsSystemHooks.ToggleMasterOutputMute(state, showPopup: false));
 
                     // Loop track pill button (sized to measured text width so "Loop" never truncates at larger scales)
@@ -3483,26 +3500,34 @@ namespace OpenPixel.UI
                     float pillGap = 10.0f;
                     float rad = 16.0f * s.CornerRadiusScale;
 
-                    void DrawVerticalSlider(string id, float px, float pct, string iconName, Action<float> onDrag)
+                    void DrawVerticalSlider(string id, float px, Spring level, bool isVolume, Action<float> onDrag)
                     {
                         var track = new RectangleF(px, bodyTop, pillW, pillH);
                         float slHov = EaseHover(state, id, r.IsHovered(track, state.PointerDipX, state.PointerDipY));
                         r.FillRoundedRect(track, rad, Color.FromArgb((int)(24 + 12 * slHov), 255, 255, 255));
-                        float frac = Math.Clamp(pct / 100.0f, 0.0f, 1.0f);
-                        float fillH = Math.Max(18.0f, pillH * frac);
-                        var fillRect = new RectangleF(px, bodyTop + pillH - fillH, pillW, fillH);
-                        Color fillCol = Color.FromArgb(245, 242, 242, 245);
-                        r.FillRoundedRect(fillRect, rad, fillCol);
-                        Color topInk = frac > 0.80f ? Color.FromArgb(255, 16, 16, 18) : theme.TextPrimary;
-                        Color botInk = frac > 0.14f ? Color.FromArgb(255, 16, 16, 18) : theme.TextPrimary;
-                        r.DrawTextStr($"{(int)MathF.Round(pct)}%", new RectangleF(px, bodyTop + 8, pillW, 20), 11.8f, true, topInk, mono: true, hAlign: StringAlignment.Center);
-                        r.DrawLucideIcon(iconName, px + pillW * 0.5f, bodyTop + pillH - 22, 18, botInk);
-                        r.AddHitRegion(id, track, null, onDrag, verticalDrag: true);
+                        float frac = Math.Clamp(level.Value, 0.0f, 1.0f);
+                        // Like iOS: the fill rises inside the capsule, and the label and glyph change
+                        // ink exactly where the fill edge crosses them.
+                        float fillTop = bodyTop + pillH * (1.0f - frac);
+                        r.DrawInBand(fillTop, bodyTop + pillH, () => r.FillRoundedRect(track, rad, Color.FromArgb(245, 242, 242, 245)));
+                        void Content(Color ink)
+                        {
+                            r.DrawTextStr($"{(int)MathF.Round(frac * 100.0f)}%", new RectangleF(px, bodyTop + 8, pillW, 20), 11.8f, true, ink, mono: true, hAlign: StringAlignment.Center);
+                            if (isVolume) r.DrawVolumeLevelIcon(px + pillW * 0.5f, bodyTop + pillH - 22, 23, frac, state.MuteSlash.Value, ink);
+                            else r.DrawBrightnessLevelIcon(px + pillW * 0.5f, bodyTop + pillH - 22, 23, frac, ink);
+                        }
+                        r.DrawInBand(bodyTop, fillTop, () => Content(theme.TextPrimary));
+                        r.DrawInBand(fillTop, bodyTop + pillH, () => Content(Color.FromArgb(255, 16, 16, 18)));
+                        r.AddHitRegion(id, track, null, n =>
+                        {
+                            level.Snap(n); // under the pointer, no easing
+                            onDrag(n);
+                        }, verticalDrag: true);
                     }
 
-                    DrawVerticalSlider("c-br", bodyLeft, state.MonitorBrightness, "sun",
+                    DrawVerticalSlider("c-br", bodyLeft, state.BrightnessLevel, false,
                         n => WindowsSystemHooks.SetMonitorBrightnessLevel(state, n * 100.0f, showPopup: false));
-                    DrawVerticalSlider("c-vl", bodyLeft + pillW + pillGap, state.MasterOutputMuted ? 0.0f : state.MasterVolume, "volume",
+                    DrawVerticalSlider("c-vl", bodyLeft + pillW + pillGap, state.VolumeLevel, true,
                         n => WindowsSystemHooks.SetMasterVolume(state, n * 100.0f, showPopup: false));
 
                     // Right: Scaled 2x3 quick toggles grid

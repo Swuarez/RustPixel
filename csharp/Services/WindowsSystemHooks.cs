@@ -551,12 +551,7 @@ namespace OpenPixel.Services
         public static void SetMasterVolume(GlobalAppState state, float volume0to100, bool showPopup = true)
         {
             float clamped = MathF.Round(Math.Clamp(volume0to100, 0.0f, 100.0f));
-            try
-            {
-                CoreAudioInterop.TrySetDefaultEndpointVolume(isCapture: false, clamped / 100.0f, unmuteIfPositive: clamped > 0.0f);
-            }
-            catch { }
-
+            // State and popup first and together, so no frame animates the level before the popup exists.
             lock (state.SyncRoot)
             {
                 state.MasterVolume = clamped;
@@ -567,23 +562,24 @@ namespace OpenPixel.Services
                     ShowVolumeToastLocked(state, clamped, state.MasterOutputMuted);
                 }
             }
+
+            try
+            {
+                CoreAudioInterop.TrySetDefaultEndpointVolume(isCapture: false, clamped / 100.0f, unmuteIfPositive: clamped > 0.0f);
+            }
+            catch { }
         }
 
         public static void ToggleMasterOutputMute(GlobalAppState state, bool showPopup = false)
         {
             bool nextMute;
-            float vol;
             lock (state.SyncRoot)
             {
                 nextMute = !state.MasterOutputMuted;
                 state.MasterOutputMuted = nextMute;
-                vol = state.MasterVolume;
+                if (showPopup && !state.IslandOpen) ShowVolumeToastLocked(state, state.MasterVolume, nextMute);
             }
             try { CoreAudioInterop.TrySetDefaultEndpointMute(isCapture: false, nextMute); } catch { }
-            if (showPopup && !state.IslandOpen)
-            {
-                lock (state.SyncRoot) ShowVolumeToastLocked(state, vol, nextMute);
-            }
         }
 
         public static void SetGlobalMicMute(GlobalAppState state, bool mute, bool showNotice = true)
@@ -6481,15 +6477,13 @@ namespace OpenPixel.Services
             {
                 var st = _boundState;
                 if (st == null) return;
-                bool muted;
-                lock (st.SyncRoot) muted = st.GlobalMicMuted;
-                if (muted)
+                System.Threading.Tasks.Task.Run(() =>
                 {
-                    System.Threading.Tasks.Task.Run(() =>
-                    {
-                        try { TrySetAllCaptureEndpointsMute(true); } catch { }
-                    });
-                }
+                    bool muted;
+                    lock (st.SyncRoot) muted = st.GlobalMicMuted;
+                    if (!muted) return;
+                    try { TrySetAllCaptureEndpointsMute(true); } catch { }
+                });
             }
         }
 
@@ -6662,6 +6656,24 @@ namespace OpenPixel.Services
             }
             finally { System.Threading.Monitor.Exit(AudioLock); }
             return 0.0f;
+        }
+
+        // Self-test hook: with the audio lock held elsewhere (a rebind in flight), neither the
+        // device-change callback nor the UI thread's meter reads may wait for it.
+        internal static bool AudioStaysNonBlockingForTest()
+        {
+            lock (AudioLock)
+            {
+                var caller = System.Threading.Tasks.Task.Run(() =>
+                {
+                    var client = new NotificationClient();
+                    client.OnDefaultDeviceChanged(0, 1, "");
+                    client.OnDefaultDeviceChanged(1, 2, "");
+                    TryGetRenderPeakLevel();
+                    TryGetCapturePeakLevel();
+                });
+                return caller.Wait(1000);
+            }
         }
 
         private static IMMDeviceEnumerator GetOrCreateEnumerator()

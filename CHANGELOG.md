@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Settings scroll & maximize (#21)**: the Appearance page now scrolls all the way to the bottom (wheel, a visible 4 px draggable scrollbar on a 20 px hit strip, and `PageUp` / `PageDown` / `Home` / `End`); the missing Glass clarity slider height no longer clips content below Font size. The borderless Settings window gained a maximize/restore button and titlebar double-click, with titlebar dragging paused while maximized.
+- **Idle lag (#23)**: a still open island now redraws once a second for the clock (four times a second only when ambience particles, the pixel pet, or a loading lyric need motion), slices its cached glass zone instead of re-capturing while frozen, and the vsync pump waits for the UI frame and sleeps when still instead of spinning. Tiered compilation is disabled so the background re-JIT worker does not burn CPU while idle. On the test machine `--idle-test` reports roughly 0.6–3.5% of one core for the closed, open-still and open states (under the 5% gate).
+- **High-DPI scaling (#20, ported from PR #18)**: Windows scale factor is applied across the island (including hit-testing), Settings, taskbar, Start menu, drawer, tray overflow, hover previews, desktop widgets and QR modules (whole-pixel). Icons come from 128 px shell art, and surfaces resolve fonts at 96 DPI so text is not double-scaled at 225%.
+- **Taskbar & tray polish (porting PR #11, #12)**: high-resolution timers while the dock magnifies with sub-pixel icon scaling, Lucide Wi-Fi/volume/battery status icons, and pinned taskbar shortcuts filtered against Explorer's real pinned list.
+- **Audio device changes (ported from PR #15)**: microphone re-mute and UI meter reads never wait behind the CoreAudio lock; volume/mute state and its popup update before the device call.
+- **Volume & brightness OSD (ported from PR #16, #17)**: volume and brightness levels glide on springs, the popup holds the old level until it finishes unfolding, and the speaker/sun icons grow and turn with the level (with a mute slash) in the toast, Control Center and Music panel.
+- **Terminal tab label clipping**: `ShortenPath` always respects its character budget, fixing clipped labels in narrow terminal pills.
+- **iOS pairing QR**: iPhone/iPad camera scans now point at the `https://<pc>:<port>/ios` web app URL instead of the native-only custom URL scheme.
+
+### Docs
+- Added download troubleshooting (#19) and unsigned-release antivirus/SmartScreen false-positive notes (#22) to the README.
+
 ## v0.5.151
 
 ### Added

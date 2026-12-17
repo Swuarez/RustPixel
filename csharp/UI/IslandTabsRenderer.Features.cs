@@ -157,8 +157,19 @@ namespace OpenPixel.UI
         private static string ShortenPath(string path, int max)
         {
             if (string.IsNullOrEmpty(path) || path.Length <= max) return path ?? "";
-            int tail = Math.Max(8, max - 12);
-            return path.Substring(0, 10) + "…" + path.Substring(path.Length - tail);
+            if (max <= 1) return "…";
+            // Never return more than `max` characters: the old fixed 10 + … + 8 form was
+            // 19 characters wide even when asked for 6, so a narrow terminal path pill drew
+            // the full string outside its box.
+            int tail = Math.Max(1, max - 12);
+            int head = max - 1 - tail;
+            if (head < 2)
+            {
+                head = Math.Clamp(max / 3, 1, Math.Max(1, max - 2));
+                tail = Math.Max(1, max - 1 - head);
+            }
+            if (head + tail + 1 > max) tail = Math.Max(0, max - 1 - head);
+            return path.Substring(0, head) + "…" + path.Substring(path.Length - tail);
         }
 
         private static string Compact(long value)

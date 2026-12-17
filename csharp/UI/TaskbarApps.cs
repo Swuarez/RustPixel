@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using OpenPixel.Core;
@@ -52,6 +53,42 @@ namespace OpenPixel.UI
         private static readonly List<TaskbarApp> Cached = new();
         private static long _lastRefreshMs;
 
+        // Names of the .lnk files Windows itself keeps pinned (Explorer's Taskband\Favorites blob).
+        // The pinned folder also holds stale shortcuts that are no longer on the real taskbar.
+        // The blob is a UTF-16 path list stored at no fixed offset, so decode both byte
+        // alignments and match whole file names (any Unicode or punctuation is allowed).
+        private static string RegistryPinnedText()
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband");
+                if (key?.GetValue("Favorites") is byte[] blob && blob.Length > 0)
+                {
+                    var sb = new StringBuilder();
+                    for (int off = 0; off < 2; ++off)
+                        sb.Append(Encoding.Unicode.GetString(blob, off, (blob.Length - off) & ~1)).Append('\n');
+                    return sb.ToString();
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private static bool PinnedTextContains(string text, string fileName)
+        {
+            // The blob puts a length/tag byte in front of each UTF-16 name (it can decode as
+            // any letter), so only the end of the file name is a reliable boundary.
+            int at = 0;
+            while ((at = text.IndexOf(fileName, at, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                int end = at + fileName.Length;
+                if (end == text.Length || char.IsControl(text[end]) || text[end] == '\\' || text[end] == '/')
+                    return true;
+                ++at;
+            }
+            return false;
+        }
+
         public static IReadOnlyList<TaskbarApp> Pinned()
         {
             var list = new List<TaskbarApp>();
@@ -61,10 +98,14 @@ namespace OpenPixel.UI
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
                 if (!Directory.Exists(dir)) return list;
+                string real = RegistryPinnedText();
                 foreach (string file in Directory.GetFiles(dir, "*.lnk"))
                 {
                     string label = Path.GetFileNameWithoutExtension(file);
                     if (string.IsNullOrWhiteSpace(label)) continue;
+                    // shortcut: no registry info -> keep everything; otherwise only what Windows really pins
+                    string fn = Path.GetFileName(file);
+                    if (real.Length > 0 && !PinnedTextContains(real, fn)) continue;
                     list.Add(new TaskbarApp { Label = label, LaunchPath = file, Accent = AccentFor(label) });
                 }
             }

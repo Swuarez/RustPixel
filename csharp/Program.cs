@@ -49,6 +49,7 @@ namespace OpenPixel
 
         private readonly System.Windows.Forms.Timer _animTimer;
         private readonly ManualResetEventSlim _vsyncWake = new(false);
+        private readonly ManualResetEventSlim _vsyncFrameDone = new(false);
         private Thread _vsyncThread;
         private volatile bool _vsyncDisposed;
         private int _vsyncFrameQueued;
@@ -68,7 +69,7 @@ namespace OpenPixel
         public static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> JobThreads = new();
         public static void TagJobThread(string job)
         {
-            int id = Environment.CurrentManagedThreadId;
+            int id = WindowsSystemHooks.CurrentOsThreadId();
             if (!JobThreads.ContainsKey(id)) JobThreads[id] = job;
         }
         public static int PaintMsgs; public static int TimerMsgs;
@@ -96,6 +97,8 @@ namespace OpenPixel
 
         // Profiling counters surfaced by --idle-test (no per-frame allocation).
         public static double TelemetryMs;
+        public static double TelemetryHandlerMs;
+        public static int TelemetryHandlerTicks;
         public static double OneHzMs;
         public static int OneHzTicks;
         public static double RemindersMs;
@@ -104,11 +107,14 @@ namespace OpenPixel
         public static double WidgetsMs;
         private int _oneHzTickCounter;
         public static double RenderMs;
+        public static double RenderPosMs, RenderBeginMs, RenderDrawMs, RenderEndMs;
         public static int TelemetryTicks;
         public static int RenderCount;
         private bool _renderingIsland = false;
         private bool _islandRepaintQueued = false;
         private Point _mouseDownPt;
+        // DPI factor of the monitor the island sits on (225% -> 2.25): window = DIP * K, hit points = px / K.
+        private float K => Math.Max(1.0f, DeviceDpi / 96.0f);
         private bool _shelfCandidateDrag = false;
         private bool _shelfDragPosted = false;
         private bool _pendingMusicSeek = false;
@@ -125,24 +131,37 @@ namespace OpenPixel
         private static long _lastUserInputMs;
         private long _lastStillFrameMs;
         private bool _forceFrame;
+        public static int StillSkips;
 
         /// <summary>
         /// An open island with nothing to show: no media, no microphone, no toast,
         /// no terminal output, no pointer over it and no input for a second. It only
-        /// needs to look at the clock four times a second.
+        /// needs a frame a second for the clock (four for ambient themes, the pixel
+        /// pet, or a lyric still loading).
         /// </summary>
         internal bool IslandIsStillNow()
         {
             if (FreezeMode) return _state.IslandOpen && !_state.PointerInsideIsland;
+            // A pointer parked over an open island is still once it has not moved
+            // for the same 800 ms. The first mouse move records input again and
+            // wakes the live hover cadence, so hover feedback stays immediate.
             return _state.IslandOpen
                 && !_state.Media.IsPlaying
                 && !_state.Sensors.MicActive
                 && !(_state.ToastActive && !_state.ToastIsReminder)
                 && _state.ActivePanel != PanelId.Terminal
-                && !_state.PointerInsideIsland
                 && (_lastUserInputMs == 0 || Environment.TickCount64 - _lastUserInputMs > 800);
         }
         public static string StillGateDebug = "";
+
+        // A still open island only has to catch what the eye can see change. On a
+        // non-ambient theme that is the clock and any state change (which wakes a
+        // frame on its own), so one frame a second is enough. Soft themes keep their
+        // ambient particles moving at four frames a second, and a fetching lyric
+        // keeps its pulsing loader smooth.
+        private int StillOpenClockMs =>
+            (AmbienceShouldAnimate() || _state.Media.LyricsFetching ||
+             _state.Settings.RestingMode == RestingInfoMode.PixelPet) ? 250 : 1000;
 
         // ---- --idle-freeze -------------------------------------------------
         // A known state to measure in: open, nothing playing, no microphone, no
@@ -212,6 +231,11 @@ namespace OpenPixel
                         BeginInvoke(new Action(() =>
                         {
                             if (IsDisposed) return;
+                            // A closed resting pill shows nothing a background poller changed.
+                            // Starting the timer here used to repaint it on every sensor poll.
+                            if (!_state.IslandOpen && !_state.ToastActive && !_state.PointerInsideIsland &&
+                                !_state.IsThemeBlending && !AmbienceShouldAnimate() && !IdleFramesShouldRun())
+                                return;
                             StartAnimTimer();
                             // A background poller must not repaint a still open island:
                             // the four-frame clock tick already covers it.
@@ -232,6 +256,7 @@ namespace OpenPixel
                 AuxiliaryWindows.ForceRepaintAllWidgets(_state);
                 // Immediately drive springs & repaint so sliders like Idle Length / Idle Width update live at 120fps!
                 StartAnimTimer();
+                _lastStillFrameMs = 0;
                 StepSpringsAndRender();
             };
 
@@ -364,6 +389,7 @@ namespace OpenPixel
             _telemetryTimer = new System.Windows.Forms.Timer { Interval = 180 };
             _telemetryTimer.Tick += (_, _) =>
             {
+                long tickStart = Stopwatch.GetTimestamp();
                 long nowTickMs = Environment.TickCount64;
                 bool activeUi = _state.IslandOpen || _state.PointerInsideIsland || _state.ToastActive;
                 // Heavy Win32/WMI/WinRT sensor work (registry, PDH, the media session, CoreAudio)
@@ -414,7 +440,6 @@ namespace OpenPixel
                                 (!_state.Settings.GameOverlayMasterEnabled ||
                                  _state.Settings.GameOverlayMode == GameOverlayMode.OffHideCompletely);
                 bool hiddenForFs = gameHide && !_state.IslandOpen && !_state.ToastActive;
-
                 if (windowStateChanged)
                 {
                     if (!hiddenForFs && !_state.IslandHidden && !Visible) Show();
@@ -424,6 +449,7 @@ namespace OpenPixel
                         Win32Layered.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
                     }
                     if (!hiddenForFs) StartAnimTimer();
+                    _lastStillFrameMs = 0; // a window-state change repaints at once
                     RenderIslandNow();
                 }
                 else if (runHeavy && !hiddenForFs &&
@@ -464,21 +490,21 @@ namespace OpenPixel
                             }
                         }
                     }
-                    IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width, out float il, out float it, out float iw, out float ih, out _);
+                    IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width / K, out float il, out float it, out float iw, out float ih, out _);
                     bool inZone;
                     if (iw > 1.0f)
                     {
-                        int hitL = Bounds.Left + (int)(il - 8.0f);
-                        int hitR = Bounds.Left + (int)(il + iw + 8.0f);
+                        int hitL = Bounds.Left + (int)((il - 8.0f) * K);
+                        int hitR = Bounds.Left + (int)((il + iw + 8.0f) * K);
                         int hitT = Bounds.Top;
-                        int hitB = Bounds.Top + (int)Math.Max(it + ih + 10.0f, 16.0f);
+                        int hitB = Bounds.Top + (int)(Math.Max(it + ih + 10.0f, 16.0f) * K);
                         inZone = cur.X >= hitL && cur.X <= hitR && cur.Y >= hitT && cur.Y <= hitB;
                     }
                     else
                     {
                         // Idle line hidden (IdleNotchLengthPercent == 0): reveal when mouse touches very top-center of monitor
                         int cx = Bounds.Left + Width / 2;
-                        inZone = cur.X >= cx - 88 && cur.X <= cx + 88 && cur.Y >= Bounds.Top && cur.Y <= Bounds.Top + 10;
+                        inZone = cur.X >= cx - (int)(88 * K) && cur.X <= cx + (int)(88 * K) && cur.Y >= Bounds.Top && cur.Y <= Bounds.Top + (int)(10 * K);
                     }
                     if (inZone)
                     {
@@ -506,6 +532,8 @@ namespace OpenPixel
                 if (_telemetryTimer.Interval != want) _telemetryTimer.Interval = want;
                 if (!_animTimer.Enabled && !hiddenForFs && (AmbienceShouldAnimate() || IdleFramesShouldRun()))
                     StartAnimTimer();
+                ++TelemetryHandlerTicks;
+                TelemetryHandlerMs += Stopwatch.GetElapsedTime(tickStart).TotalMilliseconds;
             };
             _telemetryTimer.Start();
 
@@ -935,8 +963,8 @@ namespace OpenPixel
             float maxCardH = Math.Max(
                 Math.Max(DipMetrics.HNotifications, DipMetrics.HMusic + 152.0f),
                 Math.Max(DipMetrics.HAiChat, Math.Max(DipMetrics.HTerminal, DipMetrics.HGitHub)));
-            int w = Math.Min(mon.Width, Math.Max(520, (int)MathF.Ceiling(maxCardW * scale) + 80));
-            int h = Math.Min(mon.Height, Math.Max(300, (int)MathF.Ceiling(maxCardH * scale) + 64));
+            int w = Math.Min(Math.Min(4096, mon.Width), (int)MathF.Ceiling(Math.Max(520, (int)MathF.Ceiling(maxCardW * scale) + 80) * K));
+            int h = Math.Min(Math.Min(4096, mon.Height), (int)MathF.Ceiling(Math.Max(300, (int)MathF.Ceiling(maxCardH * scale) + 64) * K));
             int x = mon.Left + (mon.Width - w) / 2;
             int y = mon.Top;
             if (_state.Settings.Edge == EdgePlacement.LeftEdge) x = mon.Left;
@@ -1104,8 +1132,17 @@ namespace OpenPixel
             StillGateDebug = $"open={_state.IslandOpen} playing={_state.Media.IsPlaying} mic={_state.Sensors.MicActive} " +
                 $"toast={_state.ToastActive}/{_state.ToastIsReminder} panel={_state.ActivePanel} hover={_state.PointerInsideIsland} " +
                 $"lastInput={(_lastUserInputMs == 0 ? -1 : stillNow - _lastUserInputMs)}";
-            if (stillOpen && stillNow - _lastStillFrameMs < 250) return;
-            _lastStillFrameMs = stillNow;
+            int stillMs = StillOpenClockMs;
+            if (stillOpen && stillNow - _lastStillFrameMs < stillMs)
+            {
+                // A still open island only redraws when it can change. Stop asking
+                // DWM for blanks while it waits, or the pump would keep queueing
+                // frames that return here.
+                ++StillSkips;
+                _vsyncWake.Reset();
+                if (_animTimer.Enabled && _animTimer.Interval != stillMs) _animTimer.Interval = (int)stillMs;
+                return;
+            }
             long nowTs = Stopwatch.GetTimestamp();
             float dt = _lastAnimTimestamp > 0
                 ? Math.Clamp((float)Stopwatch.GetElapsedTime(_lastAnimTimestamp, nowTs).TotalSeconds, 0.001f, 0.05f)
@@ -1322,6 +1359,7 @@ namespace OpenPixel
                 springMoving |= mv12;
                 _state.ToastSpring.SetTarget(_state.ToastActive ? 100.0f : 0.0f, red);
                 bool mv13 = _state.ToastSpring.Step(dt, in SpringPresets.Fade, speed, red); springMoving |= mv13;
+                bool mv14 = _state.StepVolumeAndBrightness(dt, speed, red); springMoving |= mv14;
                 if (_state.IsThemeBlending) { Tally("blend"); moving = true; }
 
                 float hoverLerp = red ? 1.0f : 1.0f - MathF.Exp(-dt * 12.0f * speed);
@@ -1391,7 +1429,6 @@ bool needsLiveMotion = liveContent;
                 // theme ambience alone is not a reason to draw 45 frames a second.
                 bool stillOpenIdle = _state.IslandOpen && !moving && !_state.IsThemeBlending &&
                                      !liveContent &&
-                                     !_state.PointerInsideIsland &&
                                      (_lastUserInputMs == 0 ||
                                       (Environment.TickCount64 - _lastUserInputMs) > 1000);
                 if (stillOpenIdle) needsHighHz = false;
@@ -1409,12 +1446,12 @@ bool needsLiveMotion = liveContent;
                                     !(_state.Media.IsPlaying || _state.Sensors.MicActive ||
                                       _state.ToastActive || _state.ActivePanel == PanelId.Terminal);
 // 16 ms only while something really moves, 22 ms for live content, 80 ms for
-// ambience alone (12 frames a second), 250 ms for a still open island, and
-// 1000 ms (1 Hz) during fullscreen games so we never stall DWM DirectFlip/MPO or GPU FPS!
+// ambience alone (12 frames a second), StillOpenClockMs for a still open island,
+// and 1000 ms (1 Hz) during fullscreen games so we never stall DWM DirectFlip/MPO or GPU FPS!
 int wantedInterval = needsHighHz
     ? 16
     : (_state.IslandOpen
-        ? (stillOpenIdle ? 250 : (needsLiveMotion ? 22 : (ambienceOnly ? 80 : 120)))
+        ? (stillOpenIdle ? stillMs : (needsLiveMotion ? 22 : (ambienceOnly ? 80 : 120)))
         : (_state.IsFullscreenGameActive ? 1000 : (_state.ToastActive ? 22 : (ambienceOnly ? 80 : 50))));
                 if (waitingForToastExpiry && !moving && (_state.Settings.ReduceMotion || _state.Settings.PauseEffectsOnBattery))
                     wantedInterval = 80;
@@ -1479,58 +1516,70 @@ int wantedInterval = needsHighHz
             if (_vsyncThread != null || _vsyncDisposed) return;
             _vsyncThread = new Thread(() =>
             {
-                VsyncThreadId = Environment.CurrentManagedThreadId;
+                VsyncThreadId = WindowsSystemHooks.CurrentOsThreadId();
                 while (!_vsyncDisposed)
                 {
-                    _vsyncWake.Wait();
+                    try { _vsyncWake.Wait(); } catch { break; }
                     if (_vsyncDisposed) break;
+                    if (!_vsyncWake.IsSet) continue;
                     // Sync directly to the monitor's native hardware VSync (120Hz / 144Hz / 165Hz / 240Hz / 360Hz)!
                     int hr = DwmFlush();
                     if (hr < 0) Thread.Sleep(4);
                     if (_vsyncDisposed || !_vsyncWake.IsSet) continue;
                     if (Interlocked.CompareExchange(ref _vsyncFrameQueued, 1, 0) == 0)
                     {
+                        _vsyncFrameDone.Reset();
+                        bool posted = false;
                         try
                         {
                             if (!IsDisposed && IsHandleCreated)
                             {
                                 BeginInvoke(new Action(() =>
                                 {
-                                    Interlocked.Exchange(ref _vsyncFrameQueued, 0);
-                                    // Run at the monitor's true native refresh rate (120Hz/144Hz/165Hz/240Hz/360Hz)
-                                    // via DwmFlush whenever Fluid/Balanced motion is active; skip duplicate frames < 2ms apart.
-                                    if (!IsDisposed && Visible && _vsyncWake.IsSet &&
-                                        !_state.Settings.ReduceMotion && _state.Settings.MotionSpeed != MotionSpeed.Calm &&
-                                        Stopwatch.GetElapsedTime(_lastAnimTimestamp).TotalMilliseconds >= 2.0)
+                                    try
                                     {
-                                        _frameStepSource = "vsync";
-                                        StepSpringsAndRender();
+                                        // Run at the monitor's true native refresh rate (120Hz/144Hz/165Hz/240Hz/360Hz)
+                                        // via DwmFlush whenever Fluid/Balanced motion is active; skip duplicate frames < 2ms apart.
+                                        if (!IsDisposed && Visible && _vsyncWake.IsSet &&
+                                            !_state.Settings.ReduceMotion && _state.Settings.MotionSpeed != MotionSpeed.Calm &&
+                                            Stopwatch.GetElapsedTime(_lastAnimTimestamp).TotalMilliseconds >= 2.0)
+                                        {
+                                            _frameStepSource = "vsync";
+                                            StepSpringsAndRender();
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        Interlocked.Exchange(ref _vsyncFrameQueued, 0);
+                                        try { _vsyncFrameDone.Set(); } catch { }
                                     }
                                 }));
-                            }
-                            else
-                            {
-                                Interlocked.Exchange(ref _vsyncFrameQueued, 0);
+                                posted = true;
                             }
                         }
                         catch
                         {
-                            Interlocked.Exchange(ref _vsyncFrameQueued, 0);
                         }
-                    }
-                    else
-                    {
-                        // The UI thread still has the last frame queued. DwmFlush can return
-                        // at once when there is nothing to flush, so without this pause this
-                        // loop spins and burns a whole core while the island is open.
-                        Thread.Sleep(2);
+                        if (!posted)
+                        {
+                            Interlocked.Exchange(ref _vsyncFrameQueued, 0);
+                            try { _vsyncFrameDone.Set(); } catch { }
+                            continue;
+                        }
+                        // Wait for the UI thread to finish this frame before asking DWM for
+                        // the next blank. A slow frame just means fewer high-Hz frames; this
+                        // thread must never spin, or it burns a core while the UI catches up.
+                        while (!_vsyncDisposed && Volatile.Read(ref _vsyncFrameQueued) != 0)
+                        {
+                            try { _vsyncFrameDone.Wait(100); } catch { break; }
+                        }
                     }
                 }
             })
             {
                 IsBackground = true,
                 Name = "OpenPixelVsyncPump",
-                Priority = ThreadPriority.AboveNormal
+                Priority = ThreadPriority.Normal
             };
             _vsyncThread.Start();
         }
@@ -1539,11 +1588,6 @@ int wantedInterval = needsHighHz
         {
             _animLoopRunning = true;
             EnsureVsyncThreadStarted();
-            if (!_state.IsFullscreenGameActive && !_state.Settings.ReduceMotion)
-            {
-                ++_wakeSetsStart;
-                _vsyncWake.Set();
-            }
             if (_animTimer.Enabled) return;
             _lastAnimTimestamp = Stopwatch.GetTimestamp();
             Win32Layered.BeginHighResolutionTimer();
@@ -1620,7 +1664,6 @@ int wantedInterval = needsHighHz
 
 
 
-        // ---- Frame source accounting (--idle-test) -------------------------
         // Every frame that reaches RenderIslandNow is tagged with the line that asked
         // for it. A frame that no wake, timer or schedule explains shows up by name.
         public static bool TrackFrameSources;
@@ -1656,13 +1699,17 @@ int wantedInterval = needsHighHz
         private static void RecordFrameSource() =>
             FrameSourceCounts.AddOrUpdate(FrameSourceLabel(), 1, (_, v) => v + 1);
 
+        public string AnimTimerState =>
+            $"{(_animTimer.Enabled ? "on" : "off")}:{_animTimer.Interval}:{(Environment.TickCount64 - _lastStillFrameMs)}:{(_animLoopRunning ? 1 : 0)}:{(IslandIsStillNow() ? 1 : 0)}";
+
         public void RenderIslandNow()
         {
             // A still open island is a clock: four frames a second, whatever asks
             // for one. A test that wants a frame says so with TestRenderNow.
             SkiaLiquidGlass.BackdropFrozen = IslandIsStillNow();
+            int stillMs = StillOpenClockMs;
             if (!_forceFrame && IslandIsStillNow() &&
-                Environment.TickCount64 - _lastStillFrameMs < 250) return;
+                Environment.TickCount64 - _lastStillFrameMs < stillMs) return;
             _forceFrame = false;
             _lastStillFrameMs = Environment.TickCount64;
             if (FreezeMode)
@@ -1710,16 +1757,26 @@ int wantedInterval = needsHighHz
             long renderStart = Stopwatch.GetTimestamp();
             try
             {
+                long ph0 = renderStart;
                 PositionOnTargetMonitor();
-                if (!_renderer.BeginLayeredFrame(Width, Height, 1.0f)) return;
+                long ph1 = Stopwatch.GetTimestamp();
+                bool began = _renderer.BeginLayeredFrame(Width, Height, K);
+                long ph2 = Stopwatch.GetTimestamp();
+                RenderPosMs += Stopwatch.GetElapsedTime(ph0, ph1).TotalMilliseconds;
+                RenderBeginMs += Stopwatch.GetElapsedTime(ph1, ph2).TotalMilliseconds;
+                if (!began) return;
 
                 float timeSec = (float)Stopwatch.GetElapsedTime(AnimClockStart).TotalSeconds;
                 IslandTabsRenderer.RenderIslandFrame(
-                    _renderer, _state, Bounds, Width, Height, timeSec,
+                    _renderer, _state, Bounds, Width / K, Height / K, timeSec,
                     onOpenSettings: () => EnsureSettingsWindow().ToggleVisibility(),
                     onToggleDesktopWidget: wt => AuxiliaryWindows.ToggleDesktopWidget(_state, wt));
+                long ph3 = Stopwatch.GetTimestamp();
+                RenderDrawMs += Stopwatch.GetElapsedTime(ph2, ph3).TotalMilliseconds;
 
                 _renderer.EndLayeredFrame(Handle, Location, 255);
+                long ph4 = Stopwatch.GetTimestamp();
+                RenderEndMs += Stopwatch.GetElapsedTime(ph3, ph4).TotalMilliseconds;
             }
             catch (Exception renderError)
             {
@@ -1832,8 +1889,9 @@ int wantedInterval = needsHighHz
             if (m.Msg == WM_NCHITTEST)
             {
                 int lp = m.LParam.ToInt32();
-                Point pt = PointToClient(new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF)));
-                IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width, out float left, out float top, out float w, out float h, out _);
+                Point ptPx = PointToClient(new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF)));
+                var pt = new PointF(ptPx.X / K, ptPx.Y / K);
+                IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width / K, out float left, out float top, out float w, out float h, out _);
                 float hitPadY = h <= 10.0f ? 10.0f : 4.0f;
                 if (w > 1 && h > 1 && pt.X >= left - 4 && pt.X <= left + w + 4 && pt.Y >= top && pt.Y <= top + h + hitPadY)
                 {
@@ -2003,8 +2061,8 @@ int wantedInterval = needsHighHz
         private void HandlePointerMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            _state.PointerDipX = e.X;
-            _state.PointerDipY = e.Y;
+            _state.PointerDipX = e.X / K;
+            _state.PointerDipY = e.Y / K;
 
             // /support Section 7: Moving mouse while aiming in a game NEVER opens the island or Web Drawer
             // unless the user brings up the game cursor (Esc/menu) or presses Ctrl+Alt+N!
@@ -2035,13 +2093,13 @@ int wantedInterval = needsHighHz
                 if (_state.IslandOpen && _state.ActivePanel == PanelId.Widgets && !_state.ShowRemindersInWidgets &&
                     (Math.Abs(e.X - _mouseDownPt.X) > 8 || Math.Abs(e.Y - _mouseDownPt.Y) > 8))
                 {
-                    IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width, out float il, out float it, out float iw, out float ih, out _);
+                    IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width / K, out float il, out float it, out float iw, out float ih, out _);
                     RectangleF[] wSlots = IslandTabsRenderer.GetIslandWidgetSlotRects(il + 18.0f, it + 32.0f, iw - 36.0f, ih);
                     if (_state.DraggingWidgetSlot < 0)
                     {
                         for (int si = 0; si < wSlots.Length; ++si)
                         {
-                            if (wSlots[si].Contains(_mouseDownPt.X, _mouseDownPt.Y))
+                            if (wSlots[si].Contains(_mouseDownPt.X / K, _mouseDownPt.Y / K))
                             {
                                 _state.DraggingWidgetSlot = si;
                                 break;
@@ -2053,14 +2111,14 @@ int wantedInterval = needsHighHz
                         int hoverSlot = -1;
                         for (int si = 0; si < wSlots.Length; ++si)
                         {
-                            if (wSlots[si].Contains(e.X, e.Y)) { hoverSlot = si; break; }
+                            if (wSlots[si].Contains((e.X / K), (e.Y / K))) { hoverSlot = si; break; }
                         }
                         _state.HoverDropWidgetSlot = hoverSlot;
                         RenderIslandNow();
                         return;
                     }
                 }
-                if (_renderer.DispatchDrag(e.X, e.Y) && _state.ActivePanel == PanelId.Music &&
+                if (_renderer.DispatchDrag((e.X / K), (e.Y / K)) && _state.ActivePanel == PanelId.Music &&
                     string.Equals(_renderer.ActiveDragId, "music-scrub", StringComparison.Ordinal))
                 {
                     _pendingMusicSeek = true;
@@ -2328,8 +2386,8 @@ int wantedInterval = needsHighHz
         {
             base.OnMouseDown(e);
             ++PerfClickDowns;
-            _state.PointerDipX = e.X;
-            _state.PointerDipY = e.Y;
+            _state.PointerDipX = e.X / K;
+            _state.PointerDipY = e.Y / K;
             _mouseDownPt = e.Location;
             _shelfCandidateDrag = false;
 
@@ -2340,7 +2398,7 @@ int wantedInterval = needsHighHz
                 if (_state.IslandOpen)
                 {
                     // 1. Right-click a pinned widget icon in the top bar -> unpin it
-                    string hId = _renderer.HoverId(e.X, e.Y);
+                    string hId = _renderer.HoverId((e.X / K), (e.Y / K));
                     if (!string.IsNullOrEmpty(hId) && hId.StartsWith("pinw-", StringComparison.Ordinal))
                     {
                         string wid = hId.Substring(5);
@@ -2355,7 +2413,7 @@ int wantedInterval = needsHighHz
 
                     // 2. Right-click any widget in the Widgets panel -> pin/unpin it to the top of the notch
                     if (_state.ActivePanel == PanelId.Widgets && !_state.ShowRemindersInWidgets)
-                    { try { IslandMainForm.JobThreads[Environment.CurrentManagedThreadId] = "save-config2"; } catch { } try { IslandMainForm.JobThreads[Environment.CurrentManagedThreadId] = "save-config"; } catch { }
+                    { try { IslandMainForm.JobThreads[WindowsSystemHooks.CurrentOsThreadId()] = "save-config"; } catch { }
                         string targetWid = "";
                         if (!string.IsNullOrEmpty(_state.ActivePinnedWidgetId))
                         {
@@ -2373,11 +2431,11 @@ int wantedInterval = needsHighHz
                             }
                             else
                             {
-                                IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width, out float il, out float it, out float iw, out float ih, out _);
+                                IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width / K, out float il, out float it, out float iw, out float ih, out _);
                                 RectangleF[] wSlots = IslandTabsRenderer.GetIslandWidgetSlotRects(il + 18.0f, it + 32.0f, iw - 36.0f, ih);
                                 for (int si = 0; si < wSlots.Length && si < chosen.Count; ++si)
                                 {
-                                    if (wSlots[si].Contains(e.X, e.Y))
+                                    if (wSlots[si].Contains((e.X / K), (e.Y / K)))
                                     {
                                         targetWid = chosen[si];
                                         break;
@@ -2414,8 +2472,8 @@ int wantedInterval = needsHighHz
                 try
                 {
                     bool hitScrub = _state.ActivePanel == PanelId.Music &&
-                                    string.Equals(_renderer.HoverId(e.X, e.Y), "music-scrub", StringComparison.Ordinal);
-                    bool clicked = _renderer.DispatchClick(e.X, e.Y);
+                                    string.Equals(_renderer.HoverId(e.X / K, e.Y / K), "music-scrub", StringComparison.Ordinal);
+                    bool clicked = _renderer.DispatchClick(e.X / K, e.Y / K);
                     if (clicked) ++PerfClickHits;
                     if (clicked && hitScrub)
                         _pendingMusicSeek = true;
@@ -2604,7 +2662,7 @@ int wantedInterval = needsHighHz
         private bool TryHandleShelfOrLauncherInteraction(MouseEventArgs e)
         {
             if (!_state.IslandOpen) return false;
-            IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width, out float left, out float top, out float width, out float height, out _);
+            IslandTabsRenderer.ComputeCurrentIslandGeometry(_state, Width / K, out float left, out float top, out float width, out float height, out _);
             float bodyTop = top + 32.0f;
             float bodyLeft = left + 18.0f;
             float bodyW = width - 36.0f;
@@ -2615,11 +2673,11 @@ int wantedInterval = needsHighHz
                 for (int i = 0; i < visCount; ++i)
                 {
                     RectangleF cardRect = IslandTabsRenderer.GetShelfTileRect(bodyLeft, bodyTop, bodyW, i);
-                    if (!cardRect.Contains(e.X, e.Y)) continue;
+                    if (!cardRect.Contains((e.X / K), (e.Y / K))) continue;
 
                     // Let the top-right hover remove button handle its own click
                     var rmRect = new RectangleF(cardRect.X + cardRect.Width * 0.5f + 20.0f, cardRect.Y, 20.0f, 20.0f);
-                    if (rmRect.Contains(e.X, e.Y) && e.Button == MouseButtons.Left) return false;
+                    if (rmRect.Contains((e.X / K), (e.Y / K)) && e.Button == MouseButtons.Left) return false;
 
                     if (e.Button == MouseButtons.Right)
                     {
@@ -2675,7 +2733,7 @@ int wantedInterval = needsHighHz
                 for (int i = 0; i < 6; ++i)
                 {
                     var sRect = new RectangleF(bodyLeft + i * (slotW + slotGap), slotY, slotW, 56.0f);
-                    if (!sRect.Contains(e.X, e.Y)) continue;
+                    if (!sRect.Contains((e.X / K), (e.Y / K))) continue;
                     if (e.Button == MouseButtons.Right)
                     {
                         WindowsSystemHooks.ConfigureLauncherSlot(_state, i);
@@ -2735,8 +2793,10 @@ int wantedInterval = needsHighHz
             _settingsWindow?.Close();
             _settingsWindow?.Dispose();
             _vsyncDisposed = true;
-            _vsyncWake.Set();
-            _vsyncWake.Dispose();
+            try { _vsyncWake.Set(); _vsyncFrameDone.Set(); } catch { }
+            try { _vsyncThread?.Join(60); } catch { }
+            try { _vsyncWake.Dispose(); } catch { }
+            try { _vsyncFrameDone.Dispose(); } catch { }
             _renderer.Dispose();
             base.OnFormClosed(e);
         }
@@ -2753,6 +2813,30 @@ int wantedInterval = needsHighHz
 
     internal static partial class Program
     {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenThread(uint access, bool inherit, uint threadId);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern int GetThreadDescription(IntPtr hThread, out IntPtr desc);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", EntryPoint = "LocalFree")]
+        private static extern IntPtr FreeThreadString(IntPtr mem);
+        private static string FormatThreadName(string name) =>
+            string.IsNullOrWhiteSpace(name) ? "" : "[" + name + "]";
+        private static string ThreadNameOf(int id)
+        {
+            IntPtr h = IntPtr.Zero;
+            try
+            {
+                h = OpenThread(0x0800 /*THREAD_QUERY_LIMITED_INFORMATION*/, false, (uint)id);
+                if (h == IntPtr.Zero) return "";
+                if (GetThreadDescription(h, out IntPtr p) != 0 || p == IntPtr.Zero) return "";
+                try { return Marshal.PtrToStringUni(p) ?? ""; } finally { FreeThreadString(p); }
+            }
+            catch { return ""; }
+            finally { if (h != IntPtr.Zero) { try { CloseHandle(h); } catch { } } }
+        }
+
         // Runs the real island + live desktop widget for N seconds and reports the
         // measured idle CPU (percent of one core) and memory, instead of guessing.
         // `--idle-test <seconds> [open]`: with `open`, the island is opened without a
@@ -2823,7 +2907,7 @@ int wantedInterval = needsHighHz
                         : rows[i].Id == IslandMainForm.MainThreadId ? "ui"
                         : SkiaLiquidGlass.CaptureThreadIds.ContainsKey(rows[i].Id) ? "cap"
                         : IslandMainForm.JobThreads.TryGetValue(rows[i].Id, out string tagName2) ? tagName2
-                        : "t";
+                        : "t" + FormatThreadName(ThreadNameOf(rows[i].Id));
                     sb.Append(tagName);
                     sb.Append(rows[i].Id).Append('=').Append((int)rows[i].Ms).Append("ms");
                 }
@@ -2835,7 +2919,7 @@ int wantedInterval = needsHighHz
 
             form.Shown += (_, _) =>
             {
-                var warm = new System.Windows.Forms.Timer { Interval = 1500 };
+                var warm = new System.Windows.Forms.Timer { Interval = 2500 };
                 warm.Tick += (_, _) =>
                 {
                     warm.Stop();
@@ -2862,6 +2946,17 @@ int wantedInterval = needsHighHz
                         IslandMainForm.FramesFromTimer = 0;
                         IslandMainForm.FramesFromSchedule = 0;
                         IslandMainForm.AnimTicks = 0;
+                        IslandMainForm.StillSkips = 0;
+                        IslandMainForm.RenderCount = 0;
+                        IslandMainForm.RenderMs = 0.0;
+                        IslandMainForm.RenderPosMs = IslandMainForm.RenderBeginMs = IslandMainForm.RenderDrawMs = IslandMainForm.RenderEndMs = 0.0;
+                        IslandTabsRenderer.ResetDbgBreakdown();
+                        IslandMainForm.TelemetryTicks = 0;
+                        IslandMainForm.TelemetryMs = 0.0;
+                        IslandMainForm.TelemetryHandlerMs = 0.0;
+                        IslandMainForm.TelemetryHandlerTicks = 0;
+                        IslandMainForm.OneHzTicks = 0;
+                        IslandMainForm.OneHzMs = 0.0;
                         IslandMainForm.FreezeStartMs = Environment.TickCount64;
                         IslandMainForm.FreezeWindowFrames = 0;
                         run.Start();
@@ -2877,10 +2972,10 @@ int wantedInterval = needsHighHz
                         hold.Tick += (_, _) => { if (freeze) form.TestFreezeState(); else form.TestHoldOpen(); if (!still) form.TestHoverRestingOnIsland(); };
                         hold.Start();
                         timers.Add(hold);
-                        // Let the open animation settle before the measurement starts.
-                        // A frozen run waits longer for the open animation and any
-                        // capture already in flight to finish before it measures.
-                        var settle = new System.Windows.Forms.Timer { Interval = freeze ? 2500 : 700 };
+                        // Let the open animation settle and any zone capture that the
+                        // first glass frame started finish before the measurement
+                        // starts (a capture still in flight would be charged to idle).
+                        var settle = new System.Windows.Forms.Timer { Interval = freeze ? 3000 : 2500 };
                         settle.Tick += (_, _) => { settle.Stop(); Begin(); };
                         settle.Start();
                         timers.Add(settle);
@@ -2906,11 +3001,14 @@ int wantedInterval = needsHighHz
             Console.WriteLine($"IDLE_TEST seconds={wallMs / 1000.0:F1} cpuMs={cpuMs:F0} cpuPercentOneCore={oneCorePct:F2} " +
                               $"heapMb={heapMb:F1} workingSetMb={workingSetMb:F1} " +
                               $"telemetryTicks={IslandMainForm.TelemetryTicks} telemetryMs={IslandMainForm.TelemetryMs:F0} " +
+                              $"telemetryHandlerTicks={IslandMainForm.TelemetryHandlerTicks} telemetryHandlerMs={IslandMainForm.TelemetryHandlerMs:F0} " +
                               $"oneHzTicks={IslandMainForm.OneHzTicks} oneHzMs={IslandMainForm.OneHzMs:F0} " +
                               $"freezeFrames={IslandMainForm.FreezeWindowFrames} freezeStart={IslandMainForm.FreezeStartMs} " +
                               $"[rem={IslandMainForm.RemindersMs:F0} media={IslandMainForm.MediaMs:F0} " +
                               $"agents={IslandMainForm.AgentsMs:F0} widgets={IslandMainForm.WidgetsMs:F0}] " +
                               $"renders={IslandMainForm.RenderCount} renderMs={IslandMainForm.RenderMs:F0} " +
+                              $"renderParts(pos={IslandMainForm.RenderPosMs:F0},begin={IslandMainForm.RenderBeginMs:F0},draw={IslandMainForm.RenderDrawMs:F0},end={IslandMainForm.RenderEndMs:F0}) " +
+                              $"drawParts(glass={IslandTabsRenderer.DbgGlassMs:F0},tabs={IslandTabsRenderer.DbgTabsMs:F0},body={IslandTabsRenderer.DbgBodyMs:F0},rim={IslandTabsRenderer.DbgRimMs:F0}) " +
                               $"panel={state.ActivePanel} toast={state.ToastActive}{state.ToastIsReminder} open={state.IslandOpen} hover={state.PointerInsideIsland} mode={(freeze ? "freeze" : still ? "openstill" : (forceOpen ? "open" : "closed"))} " +
                               $"playing={state.Media.IsPlaying} mic={state.Sensors.MicActive} " +
                               $"lensMs={SkiaLiquidGlass.LensComputeMs:F0} lensN={SkiaLiquidGlass.LensComputeCount} " +
@@ -2924,7 +3022,7 @@ int wantedInterval = needsHighHz
                               $"reads(mic={WindowsSystemHooks.MicMeterCount} net={WindowsSystemHooks.NetReadCount} " +
                               $"caps={WindowsSystemHooks.CapabilityProbeCount} power={WindowsSystemHooks.PowerReadCount})) " +
                               $"lp={Interlocked.Read(ref SkiaLiquidGlass.LivePrintCount)} lpMs={SkiaLiquidGlass.LivePrintMs:F0} " +
-                              $"threads={ThreadDump} tally={IslandMainForm.MotionTallyText()} collapses={IslandMainForm.CollapseCount} frames(wake={IslandMainForm.FramesFromWake},timer={IslandMainForm.FramesFromTimer},sched={IslandMainForm.FramesFromSchedule},ticks={IslandMainForm.AnimTicks},mm={IslandMainForm.MouseMoveMsgs},md={IslandMainForm.MouseDownMsgs} stack={IslandMainForm.UnknownFrameStack} wake={IslandMainForm.WakeTallyText()} gate=[{IslandMainForm.StillGateDebug}] sources={IslandMainForm.FrameSourceText()})");
+                              $"threads={ThreadDump} tally={IslandMainForm.MotionTallyText()} collapses={IslandMainForm.CollapseCount} frames(wake={IslandMainForm.FramesFromWake},timer={IslandMainForm.FramesFromTimer},sched={IslandMainForm.FramesFromSchedule},ticks={IslandMainForm.AnimTicks},mm={IslandMainForm.MouseMoveMsgs},md={IslandMainForm.MouseDownMsgs} stack={IslandMainForm.UnknownFrameStack} wake={IslandMainForm.WakeTallyText()} gate=[{IslandMainForm.StillGateDebug}] stillSkips={IslandMainForm.StillSkips} animTimer={form.AnimTimerState} sources={IslandMainForm.FrameSourceText()})");
             return oneCorePct < 5.0 ? 0 : 1;
         }
 
@@ -5486,12 +5584,35 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
             Check("Real CoreAudio Volume Hook + Device-Switch Guard: No false pop-up on audio device shift",
                   !state.ToastActive);
 
+            Check("CoreAudio device-change callback and UI meter reads never wait on the audio lock",
+                  CoreAudioInterop.AudioStaysNonBlockingForTest());
+
             bool brReadOk = WindowsSystemHooks.ReadMonitorBrightnessLevel(state, out float liveBr);
             bool ddcScaleOk = WindowsSystemHooks.ScaleDdcBrightness(50.0f, 20, 120) == 70 &&
                               WindowsSystemHooks.ScaleDdcBrightness(0.0f, 20, 120) == 20 &&
                               WindowsSystemHooks.ScaleDdcBrightness(100.0f, 20, 120) == 120;
             Check("Display Brightness: WMI/DDC read works & DDC/CI scales strictly into [minB..maxB]",
                   ddcScaleOk && (brReadOk ? (liveBr >= 0.0f && liveBr <= 100.0f) : true));
+
+            var lv = new GlobalAppState { MasterVolume = 80.0f };
+            lv.VolumeLevel.Snap(0.2f);
+            bool gliding = lv.StepVolumeAndBrightness(0.016f, 1.0f, false) && lv.VolumeLevel.Value > 0.2f && lv.VolumeLevel.Value < 0.8f;
+            for (int i = 0; i < 60; i++) lv.StepVolumeAndBrightness(0.016f, 1.0f, false);
+            bool arrived = lv.VolumeLevel.Value == 0.8f;
+            lv.MasterOutputMuted = true;
+            lv.StepVolumeAndBrightness(0.016f, 1.0f, true);
+            Check("Volume level glides between steps, settles exactly, and snaps to mute with Reduce Motion",
+                  gliding && arrived && lv.VolumeLevel.Value == 0.0f);
+
+            var unfold = new GlobalAppState { MasterVolume = 80.0f, MasterOutputMuted = true, ToastActive = true };
+            unfold.VolumeLevel.Snap(0.8f);
+            unfold.ToastSpring.Value = 30.0f;
+            unfold.StepVolumeAndBrightness(0.016f, 1.0f, false);
+            bool held = unfold.VolumeLevel.Value == 0.8f;
+            unfold.ToastSpring.Value = 100.0f;
+            unfold.StepVolumeAndBrightness(0.016f, 1.0f, false);
+            Check("Volume level waits for the popup to unfold before animating",
+                  held && unfold.VolumeLevel.Value < 0.8f);
 
             var parsedLrc = WindowsSystemHooks.ParseLrcLyrics("[00:12.50] First line\n[00:25.00] Second line");
             Check("WinRT SMTC & LRCLIB LRC Parser: Parses [mm:ss.xx] timestamps in order",

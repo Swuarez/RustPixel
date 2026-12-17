@@ -39,7 +39,7 @@ namespace OpenPixel.Services
 
             _ = Task.Run(() =>
             {
-                try { IslandMainForm.JobThreads[Environment.CurrentManagedThreadId] = "memory-trim"; } catch { }
+                try { IslandMainForm.JobThreads[WindowsSystemHooks.CurrentOsThreadId()] = "memory-trim"; } catch { }
                 try
                 {
                     if (collect)

@@ -360,7 +360,7 @@ namespace OpenPixel.Services
             SyncVersionHistory(state);
 
             Task.Run(async () =>
-            { try { IslandMainForm.JobThreads[Environment.CurrentManagedThreadId] = "updater"; } catch { }
+            { try { IslandMainForm.JobThreads[WindowsSystemHooks.CurrentOsThreadId()] = "updater"; } catch { }
                 try { await Task.Delay(TimeSpan.FromSeconds(8)).ConfigureAwait(false); } catch { return; }
                 while (true)
                 {
