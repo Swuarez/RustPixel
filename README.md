@@ -172,6 +172,27 @@
 - **macOS-Style Custom Bottom Taskbar**: Matches your active notch theme with Gaussian dock magnification, whole-dock hover lift, clean UWP/system app icons without shortcut arrows, automatic native taskbar hiding, and a detached watchdog that restores your original Windows taskbar if OpenPixel is ended in Task Manager.
 - **Clipboard, File Shelf & Tools**: Categorized clipboard history (`All`, `Text`, `Images`, `Snippets`), two-way drag-and-drop File Shelf, inline notch Reminders, color picker, screenshot tools, and MP4 screen recording.
 
+### Keyboard shortcuts & accessibility
+
+Default global shortcuts (customize the editable ones in **Settings → Keys**; every default is validated to be distinct):
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Alt+N` | Open or close the island |
+| `Ctrl+Alt+P` | Play or pause media |
+| `Ctrl+Alt+M` | Mute or unmute the microphone |
+| `Ctrl+Alt+H` | Hide or show the island |
+| `Ctrl+Alt+S` | Screenshot |
+| `Ctrl+Alt+C` | Screen color picker |
+| `Ctrl+Alt+L` | Screenshot / Photo Mode (lock the notch open; use with the Snipping Tool) |
+| `Ctrl+Alt+W` | Desktop wallpaper picker |
+| `Alt+Space` | Quick Start command palette (when enabled) |
+| `Ctrl+Alt+1` … `Ctrl+Alt+6` | Quick launcher slots 1–6 |
+| `Alt+Q` (or `Fn`) | Radial file converter |
+| `Ctrl+Alt+Space` | Preview the radial file converter wheel |
+
+The island, Settings, desktop widgets, many popups, and the taskbar/Start menu are fully keyboard operable without a mouse: `Tab` / `Shift+Tab` cycle controls, arrow keys move between controls or adjust a focused slider, `Enter` / `Space` activate the focused control, and `Esc` clears focus or goes back. They expose accessible names, roles, toggle/slider states, and default actions to screen readers and UI Automation (MSAA/UIA).
+
 ---
 
 ## Android Companion App

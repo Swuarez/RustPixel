@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -80,6 +81,56 @@ namespace OpenPixel
         // Harness only: pins the island open so a measurement is not broken up by
         // the close-on-leave rule firing for a pointer that is not really over it.
         private bool _testPinOpen;
+        private bool _suppressSpaceKeyPress;
+        // Logical id of the hit region that owns keyboard focus (empty when none).
+        // Painted as a double focus ring and exposed to UI Automation.
+        private string _focusId = "";
+        private bool _focusVisible;
+        public string FocusedHitId => _focusId;
+        // Fixed shortcuts that are not user-editable. Kept in one place so the
+        // defaults can be tested for collisions with the editable ones.
+        public const string PhotoModeHotkeySpec = "Ctrl+Alt+L";
+        public const string RadialConverterHotkeySpec = "Ctrl+Alt+Space";
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "OpenPixel island", () => _renderer.HitRegions,
+                () => _focusId, () => K, RequestKeyboardFocusFromAccessibility);
+
+        private void RequestKeyboardFocusFromAccessibility(string id)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => SetKeyboardFocus(id, ensureWindowFocus: true))); } catch { }
+                return;
+            }
+            SetKeyboardFocus(id, ensureWindowFocus: true);
+        }
+
+        private void SetKeyboardFocus(string id, bool ensureWindowFocus)
+        {
+            HitRegion region = _renderer.FindRegion(id);
+            _focusId = KeyboardFocus.IsFocusable(region) ? region.Id : "";
+            _focusVisible = _focusId.Length > 0;
+            if (ensureWindowFocus) EnsureKeyboardInteractive();
+            if (!IsDisposed && _state.IslandOpen) RenderIslandNow();
+        }
+
+        private void EnsureKeyboardInteractive()
+        {
+            if (!_state.IslandOpen) return;
+            try
+            {
+                if (!ContainsFocus)
+                {
+                    Win32Layered.SetForegroundWindow(Handle);
+                    Activate();
+                    Focus();
+                }
+            }
+            catch { }
+        }
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmFlush();
         private readonly System.Windows.Forms.Timer _telemetryTimer;
@@ -219,7 +270,8 @@ namespace OpenPixel
                 st.FocusTimerRunning ? "focus" : "",
                 st.FocusTimerRemainingSec.ToString(),
                 st.IsRecordingScreen ? "rec" : "",
-                st.ObsRecordingActive ? "obs" : "");
+                st.ObsRecordingActive ? "obs" : "",
+                (_focusId ?? "") + (_focusVisible ? "*" : ""));
         }
 
         private bool StillVisibleChanged() =>
@@ -364,7 +416,7 @@ namespace OpenPixel
         private const int HK_HIDE_ISLAND  = 1004; // Ctrl+Alt+H
         private const int HK_SCREENSHOT   = 1005; // Ctrl+Alt+S (/support Section 9)
         private const int HK_COLOR_PICKER = 1006; // Ctrl+Alt+C (/support Section 9)
-        private const int HK_PHOTO_MODE   = 1007; // Ctrl+Alt+P (Screenshot Mode bypass for Snipping Tool)
+        private const int HK_PHOTO_MODE   = 1007; // Ctrl+Alt+L (Screenshot Mode bypass for Snipping Tool)
         private const int HK_WALLPAPER_PK = 1008; // Ctrl+Alt+W (Desktop Wallpaper Picker)
         private const int HK_RADIAL_SECRET = 1009;
         private const int HK_QUICK_START  = 1010; // Alt+Space (customizable)
@@ -1085,11 +1137,39 @@ namespace OpenPixel
             Reg(HK_HIDE_ISLAND,  s.HotkeyHideIsland,  0x4003, (uint)Keys.H);
             Reg(HK_SCREENSHOT,   s.HotkeyScreenshot,  0x4003, (uint)Keys.S);
             Reg(HK_COLOR_PICKER, s.HotkeyColorPicker, 0x4003, (uint)Keys.C);
-            Win32Layered.RegisterHotKey(Handle, HK_PHOTO_MODE, 0x4003, (uint)Keys.P);
+            if (TryParseHotkey(PhotoModeHotkeySpec, out uint pmMods, out uint pmVk))
+                Win32Layered.RegisterHotKey(Handle, HK_PHOTO_MODE, pmMods, pmVk);
+            else
+                Win32Layered.RegisterHotKey(Handle, HK_PHOTO_MODE, 0x4003, (uint)Keys.L);
             Reg(HK_WALLPAPER_PK, s.HotkeyWallpaperPicker, 0x4003, (uint)Keys.W);
-            Win32Layered.RegisterHotKey(Handle, HK_RADIAL_SECRET, 0x4003, (uint)Keys.Space);
+            if (TryParseHotkey(RadialConverterHotkeySpec, out uint rcMods, out uint rcVk))
+                Win32Layered.RegisterHotKey(Handle, HK_RADIAL_SECRET, rcMods, rcVk);
+            else
+                Win32Layered.RegisterHotKey(Handle, HK_RADIAL_SECRET, 0x4003, (uint)Keys.Space);
             if (s.QuickStartEnabled)
                 Reg(HK_QUICK_START, s.HotkeyQuickStart, 0x4001, (uint)Keys.Space);
+        }
+
+        // Every shortcut that is registered by default. The unit tests compare
+        // these so two defaults can never silently shadow each other again.
+        public static string[] DefaultHotkeySpecs()
+        {
+            var s = new AppSettings();
+            var specs = new List<string>
+            {
+                s.HotkeyOpenIsland, s.HotkeyPlayPause, s.HotkeyMuteMic, s.HotkeyHideIsland,
+                s.HotkeyScreenshot, s.HotkeyColorPicker, PhotoModeHotkeySpec, s.HotkeyWallpaperPicker,
+                RadialConverterHotkeySpec, s.HotkeyQuickStart
+            };
+            for (int i = 0; i < 6; ++i) specs.Add("Ctrl+Alt+" + (1 + i));
+            return specs.ToArray();
+        }
+
+        public static bool TryNormalizeHotkey(string spec, out uint mods, out uint vk)
+        {
+            bool ok = TryParseHotkey(spec, out mods, out vk);
+            // Alt+Space and similar have a modifier; a bare letter is also valid.
+            return ok;
         }
 
         private IntPtr _usbNotifyHandle = IntPtr.Zero;
@@ -1302,6 +1382,8 @@ namespace OpenPixel
         public void CollapseIslandNow()
         {
             CollapseCount++;
+            _focusId = "";
+            _focusVisible = false;
 
             lock (_state.SyncRoot)
             {
@@ -2018,6 +2100,23 @@ int wantedInterval = needsHighHz
                     _renderer, _state, Bounds, Width / K, Height / K, timeSec,
                     onOpenSettings: () => EnsureSettingsWindow().ToggleVisibility(),
                     onToggleDesktopWidget: wt => AuxiliaryWindows.ToggleDesktopWidget(_state, wt));
+                // Keyboard focus must point at a control that exists in this frame.
+                // The ring is painted after the frame content but before presenting,
+                // so it can never change the hit regions the pointer sees.
+                if (_focusId.Length > 0)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (!KeyboardFocus.IsFocusable(focused))
+                    {
+                        focused = null;
+                        _focusId = "";
+                        _focusVisible = false;
+                    }
+                    else if (_focusVisible)
+                    {
+                        _renderer.DrawFocusRing(focused.Rect, Color.FromArgb(255, 43, 228, 234));
+                    }
+                }
                 long ph3 = Stopwatch.GetTimestamp();
                 RenderDrawMs += Stopwatch.GetElapsedTime(ph2, ph3).TotalMilliseconds;
 
@@ -2198,7 +2297,13 @@ int wantedInterval = needsHighHz
                 if (id == HK_OPEN_ISLAND)
                 {
                     if (_state.IslandOpen) CollapseIslandNow();
-                    else OpenIslandNow();
+                    else
+                    {
+                        OpenIslandNow();
+                        // The hotkey is how a keyboard user gets into the island;
+                        // take foreground focus so Tab reaches the painted controls.
+                        EnsureKeyboardInteractive();
+                    }
                 }
                 else if (id == HK_PLAY_PAUSE) WindowsSystemHooks.MediaTogglePlayPause(_state);
                 else if (id == HK_MUTE_MIC) { WindowsSystemHooks.ToggleGlobalMicMute(_state); RenderIslandNow(); }
@@ -2417,6 +2522,7 @@ int wantedInterval = needsHighHz
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             NoteUserInput();
+            _suppressSpaceKeyPress = false;
             if (_state.IslandOpen && _state.ReminderComposerOpen)
             {
                 if (keyData == Keys.Escape)
@@ -2494,6 +2600,80 @@ int wantedInterval = needsHighHz
                     return true;
                 }
             }
+            // Keyboard access to the custom-drawn island: Tab and Shift+Tab move the
+            // visible focus ring, Enter/Space invoke, arrows adjust sliders (and move
+            // between controls otherwise), Esc clears focus. Text inputs above keep
+            // every key they own.
+            if (_state.IslandOpen && !_state.ReminderComposerOpen && !_state.InlineInputActive)
+            {
+                bool shift = (keyData & Keys.Shift) == Keys.Shift;
+                Keys key = keyData & Keys.KeyCode;
+                if (key == Keys.Tab)
+                {
+                    string next = KeyboardFocus.Move(_focusId, _renderer.HitRegions, !shift);
+                    if (next.Length > 0)
+                    {
+                        _focusId = next;
+                        _focusVisible = true;
+                        EnsureKeyboardInteractive();
+                        RenderIslandNow();
+                        return true;
+                    }
+                }
+                else if (key == Keys.Enter || key == Keys.Space)
+                {
+                    if (_focusId.Length > 0 && _renderer.InvokeRegion(_focusId))
+                    {
+                        _focusVisible = true;
+                        if (key == Keys.Space) _suppressSpaceKeyPress = true;
+                        EnsureKeyboardInteractive();
+                        ScheduleIslandFrame();
+                        return true;
+                    }
+                }
+                else if (key == Keys.Escape && _focusId.Length > 0)
+                {
+                    _focusId = "";
+                    _focusVisible = false;
+                    RenderIslandNow();
+                    return true;
+                }
+                else if (_focusId.Length > 0 &&
+                         (key == Keys.Left || key == Keys.Right || key == Keys.Up || key == Keys.Down))
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (focused?.OnDrag != null)
+                    {
+                        bool horizontal = key == Keys.Left || key == Keys.Right;
+                        bool vertical = key == Keys.Up || key == Keys.Down;
+                        if (horizontal || (vertical && focused.VerticalDrag))
+                        {
+                            float step = (keyData & Keys.Control) == Keys.Control ? 0.10f : 0.05f;
+                            int dir = (key == Keys.Right || key == Keys.Down) ? 1 : -1;
+                            if (_renderer.AdjustRegionSlider(_focusId, dir, step))
+                            {
+                                _focusVisible = true;
+                                EnsureKeyboardInteractive();
+                                ScheduleIslandFrame();
+                                return true;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        int dx = key == Keys.Left ? -1 : key == Keys.Right ? 1 : 0;
+                        int dy = key == Keys.Up ? -1 : key == Keys.Down ? 1 : 0;
+                        string next = KeyboardFocus.Directional(_focusId, _renderer.HitRegions, dx, dy);
+                        if (next.Length > 0)
+                        {
+                            _focusId = next;
+                            _focusVisible = true;
+                            RenderIslandNow();
+                            return true;
+                        }
+                    }
+                }
+            }
             if (keyData == (Keys.Control | Keys.C) && _state.IslandOpen && _state.ActivePanel == PanelId.Shelf && _state.ShelfFiles.Count > 0)
             {
                 if (WindowsSystemHooks.CopyShelfSelectionToClipboard(_state))
@@ -2537,6 +2717,12 @@ int wantedInterval = needsHighHz
         {
             base.OnKeyPress(e);
             NoteUserInput();
+            if (_suppressSpaceKeyPress)
+            {
+                _suppressSpaceKeyPress = false;
+                e.Handled = true;
+                return;
+            }
             if (_state.IslandOpen && _state.InlineInputActive && !char.IsControl(e.KeyChar))
             {
                 int limit = _state.InlineInputKind == NotchInputKind.AiChat ? 4000 : 800;
@@ -2735,12 +2921,20 @@ int wantedInterval = needsHighHz
             {
                 try
                 {
+                    float dipX = e.X / K;
+                    float dipY = e.Y / K;
+                    string hitId = _renderer.HoverId(dipX, dipY);
+                    HitRegion hitRegion = _renderer.FindRegion(hitId);
                     bool hitScrub = _state.ActivePanel == PanelId.Music &&
-                                    string.Equals(_renderer.HoverId(e.X / K, e.Y / K), "music-scrub", StringComparison.Ordinal);
-                    bool clicked = _renderer.DispatchClick(e.X / K, e.Y / K);
+                                    string.Equals(hitId, "music-scrub", StringComparison.Ordinal);
+                    bool clicked = _renderer.DispatchClick(dipX, dipY);
                     if (clicked) ++PerfClickHits;
                     if (clicked && hitScrub)
                         _pendingMusicSeek = true;
+                    // Clicking a control makes it the keyboard focus target; clicking
+                    // empty glass drops focus so Tab starts from the top again.
+                    _focusId = KeyboardFocus.IsFocusable(hitRegion) ? hitRegion.Id : "";
+                    _focusVisible = false;
                 }
                 catch { /* island actions must never crash the host */ }
                 if (_state.ReminderComposerOpen || _state.InlineInputActive)
@@ -6520,6 +6714,80 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
                 Configs.ResetToBuiltIn(state);
             }
 
+            // Accessibility: the custom-drawn Settings and island expose named,
+            // role-bearing focusable controls, and UIA selection drives the focus ring.
+            {
+                bool settingsA11y = false, settingsFocus = false, islandA11y = false;
+                string a11yDetail = "";
+                try
+                {
+                    using var a11yWnd = new SettingsWindow(state, null);
+                    state.SettingsSearchQuery = "";
+                    state.ActiveSettingsCat = SettingsCategory.General;
+                    a11yWnd.Show();
+                    a11yWnd.RenderNow();
+                    AccessibleObject root = a11yWnd.AccessibilityObject;
+                    int childCount = root?.GetChildCount() ?? 0;
+                    int named = 0, roleless = 0;
+                    for (int i = 0; i < childCount; ++i)
+                    {
+                        AccessibleObject child = root.GetChild(i);
+                        if (child == null) continue;
+                        if (!string.IsNullOrWhiteSpace(child.Name)) ++named;
+                        if (child.Role == AccessibleRole.Default) ++roleless;
+                    }
+                    settingsA11y = childCount > 0 && named == childCount && roleless == 0;
+                    if (childCount > 0)
+                    {
+                        root.GetChild(0)?.Select(AccessibleSelection.TakeFocus);
+                        settingsFocus = !string.IsNullOrEmpty(a11yWnd.FocusedHitId);
+                    }
+                    a11yDetail = $"settings children={childCount} named={named} roleless={roleless} focus={a11yWnd.FocusedHitId}";
+                    a11yWnd.Hide();
+                }
+                catch (Exception ex) { a11yDetail += " settingsErr=" + ex.GetType().Name + ":" + ex.Message; }
+
+                try
+                {
+                    using var a11yRenderer = new LiquidGlassRenderer();
+                    if (a11yRenderer.BeginLayeredFrame(520, 290, 1.0f))
+                    {
+                        bool savedOpen = state.IslandOpen;
+                        PanelId savedPanel = state.ActivePanel;
+                        state.IslandOpen = true;
+                        state.ShowLyricsInIsland = false;
+                        state.ShowCalendarInIsland = false;
+                        state.ShowDeckInIsland = false;
+                        state.ActivePanel = PanelId.Controls;
+                        state.PreviousPanel = PanelId.Controls;
+                        state.ShownPanel = PanelId.Controls;
+                        state.PanelSpring.Snap(100.0f);
+                        state.OpenSpring.Snap(100.0f);
+                        state.FadeSpring.Snap(100.0f);
+                        state.CardWidthSpring.Snap(DipMetrics.CardW);
+                        state.CardHeightSpring.Snap(ThemeSpec.GetExpandedHeight(PanelId.Controls));
+                        state.NotchSpring.Snap(100.0f);
+                        IslandTabsRenderer.RenderIslandFrame(a11yRenderer, state, new Rectangle(1000, 0, 520, 290), 520, 290, 1.0f, () => { }, _ => { });
+                        List<HitRegion> focusableRegions = KeyboardFocus.Focusable(a11yRenderer.HitRegions);
+                        int namedRegions = 0, rolelessRegions = 0;
+                        foreach (HitRegion hr in focusableRegions)
+                        {
+                            if (!string.IsNullOrWhiteSpace(hr.AccessibleName)) ++namedRegions;
+                            if (hr.AccessibleRole == AccessibleRole.Default) ++rolelessRegions;
+                        }
+                        islandA11y = focusableRegions.Count > 0 && namedRegions == focusableRegions.Count && rolelessRegions == 0;
+                        a11yDetail += $" island focusable={focusableRegions.Count} named={namedRegions} roleless={rolelessRegions}";
+                        a11yRenderer.EndLayeredFrame(IntPtr.Zero, new Point(1000, 0), 255);
+                        state.IslandOpen = savedOpen;
+                        state.ActivePanel = savedPanel;
+                    }
+                }
+                catch (Exception ex) { a11yDetail += " islandErr=" + ex.GetType().Name + ":" + ex.Message; }
+                Check("Accessibility: Settings and island expose named, role-bearing focusable controls to UI Automation",
+                      settingsA11y && settingsFocus && islandA11y);
+                Emit("[METRIC] Accessibility probe: " + a11yDetail);
+            }
+
             RunUpdateSafetyChecks(Emit, Check);
 
             // Put the user's settings file back exactly as it was before the run.
@@ -6547,8 +6815,8 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
             }
 
             Emit($"\nSummary: {passed} passed, {failed} failed.");
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "selftest_report.txt"), sb.ToString());
-            File.WriteAllText("selftest_report.txt", sb.ToString());
+            try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "selftest_report.txt"), sb.ToString()); } catch { }
+            try { File.WriteAllText("selftest_report.txt", sb.ToString()); } catch { }
             return failed == 0 ? 0 : 1;
         }
 
@@ -6726,8 +6994,114 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
             Check("Still clock schedule wakes right after the next minute boundary", minuteMath && crossesMinute);
             Check("Only minute-precision clock widgets can sleep to the minute boundary", clockWidgets);
 
+            // Accessibility: hit region ids resolve to readable names and roles even
+            // when a caller adds a region without an explicit label.
+            {
+                bool labelNames =
+                    AccessibleLabels.NameFor("m-play") == "Play or pause" &&
+                    AccessibleLabels.NameFor("tab-settings") == "Settings" &&
+                    AccessibleLabels.NameFor("pinw-weather") == "Pinned widget: Weather" &&
+                    AccessibleLabels.NameFor("wcard-dayclock") == "Day clock" &&
+                    AccessibleLabels.NameFor("tab-3") == "Tab 4" &&
+                    AccessibleLabels.NameFor("sld-volume") == "Volume" &&
+                    AccessibleLabels.NameFor("qs-row-2") == "Result 3" &&
+                    AccessibleLabels.NameFor("custom_control") == "Custom control" &&
+                    AccessibleLabels.NameFor("") == "Control" &&
+                    AccessibleLabels.Humanize("helloWorld") == "Hello World" &&
+                    AccessibleLabels.WidgetName("unknown-widget") == "Unknown widget";
+                bool labelRoles =
+                    AccessibleLabels.RoleFor("m-play") == AccessibleRole.PushButton &&
+                    AccessibleLabels.RoleFor("tab-3") == AccessibleRole.PageTab &&
+                    AccessibleLabels.RoleFor("sld-volume") == AccessibleRole.Slider &&
+                    AccessibleLabels.RoleFor("ftog-notifications") == AccessibleRole.CheckButton &&
+                    AccessibleLabels.RoleFor("seg-align-0") == AccessibleRole.RadioButton &&
+                    AccessibleLabels.RoleFor("qs-row-0") == AccessibleRole.ListItem;
+                Check("Accessibility: hit region ids resolve to readable names and roles", labelNames && labelRoles);
+            }
+
+            // Accessibility: the renderer fills name/role on add, and keyboard
+            // activation/stepping go through the same click and drag callbacks.
+            {
+                bool regionMeta = false, invokeOk = false, sliderOk = false;
+                try
+                {
+                    using var probeRenderer = new LiquidGlassRenderer();
+                    int clicks = 0;
+                    float dragged = -1.0f;
+                    probeRenderer.AddHitRegion("m-play", new RectangleF(0, 0, 20, 20), () => clicks++);
+                    probeRenderer.AddHitRegion("m-vol", new RectangleF(30, 0, 60, 20), () => clicks += 10,
+                        v => dragged = v, sliderValue: 0.5f);
+                    HitRegion play = probeRenderer.FindRegion("m-play");
+                    HitRegion vol = probeRenderer.FindRegion("m-vol");
+                    regionMeta = play != null && play.AccessibleName == "Play or pause" &&
+                                 play.AccessibleRole == AccessibleRole.PushButton &&
+                                 vol != null && vol.AccessibleName == "Volume" &&
+                                 vol.AccessibleRole == AccessibleRole.Slider && vol.IsActionable;
+                    invokeOk = probeRenderer.InvokeRegion("m-play") && clicks == 1 && !probeRenderer.InvokeRegion("missing");
+                    sliderOk = probeRenderer.AdjustRegionSlider("m-vol", 1, 0.05f) && Math.Abs(dragged - 0.55f) < 0.0001f &&
+                               probeRenderer.AdjustRegionSlider("m-vol", -1, 0.10f) && Math.Abs(dragged - 0.45f) < 0.0001f;
+                }
+                catch { }
+                Check("Accessibility: regions carry names and roles; keyboard invoke and slider steps use click/drag paths",
+                      regionMeta && invokeOk && sliderOk);
+            }
+
+            // Accessibility: Tab order dedups topmost regions, wraps, and arrows pick
+            // spatial neighbours instead of leaving the window.
+            {
+                static HitRegion Region(string id, float x, float y, bool actionable = true) => new HitRegion
+                {
+                    Id = id,
+                    Rect = new RectangleF(x, y, 20, 20),
+                    OnClick = actionable ? () => { } : null
+                };
+                HitRegion topA = Region("a", 0, 0);
+                var regions = new List<HitRegion>
+                {
+                    Region("a", 0, 0), Region("b", 40, 0), Region("c", 40, 40),
+                    topA, Region("ghost", 0, 40, actionable: false),
+                    new HitRegion { Id = "empty", Rect = RectangleF.Empty, OnClick = () => { } }
+                };
+                List<HitRegion> focusable = KeyboardFocus.Focusable(regions);
+                bool order = focusable.Count == 3 && ReferenceEquals(focusable[0], topA) &&
+                             focusable[1].Id == "b" && focusable[2].Id == "c";
+                bool tabWrap = KeyboardFocus.Move("", regions, true) == "a" &&
+                               KeyboardFocus.Move("a", regions, true) == "b" &&
+                               KeyboardFocus.Move("c", regions, true) == "a" &&
+                               KeyboardFocus.Move("a", regions, false) == "c";
+                bool arrows = KeyboardFocus.Directional("a", regions, 1, 0) == "b" &&
+                              KeyboardFocus.Directional("b", regions, 0, 1) == "c" &&
+                              KeyboardFocus.Directional("c", regions, -1, 0) == "a" &&
+                              KeyboardFocus.Directional("a", regions, -1, 0) == "";
+                Check("Accessibility: Tab order wraps, duplicate ids keep the topmost region and arrows move spatially",
+                      order && tabWrap && arrows);
+            }
+
+            // Hotkeys: every default shortcut parses and no two share a combination.
+            {
+                string[] specs = IslandMainForm.DefaultHotkeySpecs();
+                var seen = new HashSet<ulong>();
+                bool allParsed = true, unique = true;
+                foreach (string spec in specs)
+                {
+                    if (!IslandMainForm.TryNormalizeHotkey(spec, out uint mods, out uint vk) || vk == 0)
+                    {
+                        allParsed = false;
+                        continue;
+                    }
+                    ulong key = ((ulong)mods << 32) | vk;
+                    if (!seen.Add(key)) unique = false;
+                }
+                bool photoModeFixed =
+                    IslandMainForm.TryNormalizeHotkey(IslandMainForm.PhotoModeHotkeySpec, out uint pmMods, out uint pmVk) &&
+                    IslandMainForm.TryNormalizeHotkey(new AppSettings().HotkeyPlayPause, out uint ppMods, out uint ppVk) &&
+                    (((ulong)pmMods << 32) | pmVk) != (((ulong)ppMods << 32) | ppVk);
+                Check("Hotkeys: default shortcuts are valid and no two share the same combination",
+                      allParsed && unique && photoModeFixed && specs.Length == 16);
+            }
+
             Emit($"\nSummary: {passed} passed, {failed} failed.");
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "unit_test_report.txt"), sb.ToString());
+            try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "unit_test_report.txt"), sb.ToString()); } catch { }
             return failed == 0 ? 0 : 1;
         }
     }

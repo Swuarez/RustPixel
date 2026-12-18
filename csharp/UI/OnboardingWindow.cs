@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 
@@ -31,6 +32,23 @@ namespace OpenPixel.UI
 
         private int _page = 0; // 0 = Welcome, 1 = Startup, 2 = Optional extras
         private bool _langDropdownOpen = false;
+        private string _focusId = "";
+        private bool _focusVisible;
+        internal string FocusedHitId => _focusId;
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "Welcome to OpenPixel", () => _renderer.HitRegions,
+                () => _focusId, () => _uiScale, RequestKeyboardFocusFromAccessibility);
+
+        private void RequestKeyboardFocusFromAccessibility(string id)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action(() => RequestKeyboardFocusFromAccessibility(id))); } catch { } return; }
+            HitRegion region = _renderer.FindRegion(id);
+            _focusId = KeyboardFocus.IsFocusable(region) ? region.Id : "";
+            _focusVisible = _focusId.Length > 0;
+            RequestRender();
+        }
 
         private float _mouseX = -1000.0f;
         private float _mouseY = -1000.0f;
@@ -149,6 +167,32 @@ namespace OpenPixel.UI
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Tab && !e.Control && !e.Alt)
+            {
+                string next = KeyboardFocus.Move(_focusId, _renderer.HitRegions, !e.Shift);
+                if (next.Length > 0)
+                {
+                    _focusId = next;
+                    _focusVisible = true;
+                    RequestRender();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
+            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && _focusId.Length > 0)
+            {
+                HitRegion focused = _renderer.FindRegion(_focusId);
+                if (focused != null && focused.OnClick != null)
+                {
+                    _focusVisible = true;
+                    try { _renderer.InvokeRegion(_focusId); } catch { }
+                    RequestRender();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
             if (e.KeyCode == Keys.Escape)
             {
                 if (_langDropdownOpen)
@@ -345,7 +389,8 @@ namespace OpenPixel.UI
                     _renderer.FillRoundedRect(closeRect, 7.0f, Color.FromArgb((int)(36 * closeHov), 255, 255, 255));
                 }
                 DrawCloseGlyph(closeRect, Mix(Color.FromArgb(255, 158, 158, 164), Color.White, closeHov));
-                _renderer.AddHitRegion("close", closeRect, CompleteAndClose);
+                _renderer.AddHitRegion("close", closeRect, CompleteAndClose,
+                    accessibleName: "Close onboarding");
 
                 // ----------------------------------------------------------------
                 // Page Content
@@ -387,7 +432,7 @@ namespace OpenPixel.UI
                         _page = pageIdx;
                         _langDropdownOpen = false;
                         RequestRender();
-                    });
+                    }, accessibleName: "Onboarding step " + (i + 1), accessibleRole: AccessibleRole.RadioButton, toggleState: active);
                     dotX += dotW + 7.0f;
                 }
 
@@ -411,7 +456,7 @@ namespace OpenPixel.UI
                     {
                         CompleteAndClose();
                     }
-                });
+                }, accessibleName: primaryLabel);
 
                 // Secondary Back button on pages 2 and 3
                 if (_page > 0)
@@ -429,13 +474,27 @@ namespace OpenPixel.UI
                         _langDropdownOpen = false;
                         _page = Math.Max(0, _page - 1);
                         RequestRender();
-                    });
+                    }, accessibleName: "Back");
                 }
 
                 // Render Language dropdown overlay last so it floats above everything
                 if (_page == 0 && _langDropdownOpen && !langPillRect.IsEmpty)
                 {
                     RenderLanguageDropdownPopup(langPillRect, textPrimary);
+                }
+
+                if (_focusId.Length > 0)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (!KeyboardFocus.IsFocusable(focused))
+                    {
+                        _focusId = "";
+                        _focusVisible = false;
+                    }
+                    else if (_focusVisible)
+                    {
+                        _renderer.DrawFocusRing(focused.Rect, Color.FromArgb(255, 43, 228, 234));
+                    }
                 }
 
                 _renderer.EndLayeredFrame(Handle, Location, (byte)Math.Clamp((int)MathF.Round(255.0f * _windowReveal), 0, 255));
@@ -483,7 +542,7 @@ namespace OpenPixel.UI
             {
                 _langDropdownOpen = !_langDropdownOpen;
                 RequestRender();
-            });
+            }, accessibleName: "Language: " + currentLang, accessibleDescription: "Choose the interface language");
 
             DrawDivider(padX, 330.0f, contentW, dividerColor);
 
@@ -538,7 +597,7 @@ namespace OpenPixel.UI
                     _langDropdownOpen = false;
                     OpenPixel.Core.Localization.NotifyLanguageChanged();
                     PersistSettingChange();
-                });
+                }, accessibleName: opt.Label, accessibleRole: AccessibleRole.RadioButton, toggleState: selected);
             }
         }
 
@@ -694,7 +753,8 @@ namespace OpenPixel.UI
             float anim = GetToggleAnim(key, value);
 
             DrawOnboardingSwitch(swX, swY, swW, swH, anim, hov);
-            _renderer.AddHitRegion(key, rowHit, onToggle);
+            _renderer.AddHitRegion(key, rowHit, onToggle, accessibleName: title,
+                accessibleRole: AccessibleRole.CheckButton, toggleState: value, accessibleDescription: sub);
 
             y += rowH;
         }
@@ -786,6 +846,9 @@ namespace OpenPixel.UI
             if (e.Button != MouseButtons.Left) return;
             _mouseX = e.X / _uiScale;
             _mouseY = e.Y / _uiScale;
+            HitRegion hit = _renderer.FindRegion(_renderer.HoverId(_mouseX, _mouseY));
+            _focusId = KeyboardFocus.IsFocusable(hit) ? hit.Id : "";
+            _focusVisible = false;
 
             bool handled = false;
             try { handled = _renderer.DispatchClick(_mouseX, _mouseY); }

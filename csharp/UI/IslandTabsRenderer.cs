@@ -614,6 +614,30 @@ namespace OpenPixel.UI
             _ => wid ?? "Widget"
         };
 
+        public static string PanelDisplayName(PanelId pid) => pid switch
+        {
+            PanelId.Music => "Music",
+            PanelId.Web => "Web",
+            PanelId.Notifications => "Notifications",
+            PanelId.Chat => "Stream chat",
+            PanelId.Shelf => "File shelf",
+            PanelId.Clipboard => "Clipboard",
+            PanelId.Widgets => "Widgets",
+            PanelId.Controls => "Controls",
+            PanelId.Launcher => "Launcher",
+            PanelId.Calls => "Calls",
+            PanelId.PhoneDeck => "Phone Deck",
+            PanelId.Terminal => "Terminal",
+            PanelId.GitHub => "GitHub",
+            PanelId.AiChat => "AI Chat",
+            PanelId.AiUsage => "AI Usage",
+            PanelId.Discord => "Discord",
+            PanelId.Files => "Files",
+            PanelId.Wallpapers => "Wallpapers",
+            PanelId.Memory => "Memory",
+            _ => pid.ToString()
+        };
+
         private static string GetButtonTooltip(string hitId, GlobalAppState state)
         {
             if (string.IsNullOrEmpty(hitId)) return "";
@@ -1673,7 +1697,8 @@ namespace OpenPixel.UI
                 {
                     state.ShowCalendarInIsland = false;
                     state.SelectPanel(pid);
-                });
+                }, accessibleName: PanelDisplayName(pid), accessibleRole: AccessibleRole.PageTab,
+                   toggleState: isActive, accessibleDescription: GetButtonTooltip($"tab-{idx}", state));
             }
 
             // Dedicated top-bar icon tabs for widgets the user pinned to the top of the notch
@@ -1699,7 +1724,8 @@ namespace OpenPixel.UI
                 r.AddHitRegion($"pinw-{capWid}", new RectangleF(cx - tabHitW * 0.5f, cardTop + 2.0f, tabHitW, 25.0f), () =>
                 {
                     state.SelectPinnedWidget(capWid);
-                });
+                }, accessibleName: "Pinned widget: " + GetWidgetDisplayName(wid), accessibleRole: AccessibleRole.PageTab,
+                   toggleState: isActive);
             }
 
             // divider, then the gear, scaling smoothly with the top icons
@@ -2045,8 +2071,9 @@ namespace OpenPixel.UI
                     {
                         state.VolumeLevel.Snap(normX); // under the pointer, no easing
                         WindowsSystemHooks.SetMasterVolume(state, normX * 100.0f, showPopup: false);
-                    });
-                    r.AddHitRegion("m-mute", muteBtn, () => WindowsSystemHooks.ToggleMasterOutputMute(state, showPopup: false));
+                    }, accessibleName: "Volume", accessibleRole: AccessibleRole.Slider, sliderValue: level);
+                    r.AddHitRegion("m-mute", muteBtn, () => WindowsSystemHooks.ToggleMasterOutputMute(state, showPopup: false),
+                        accessibleName: "Mute output", accessibleRole: AccessibleRole.CheckButton, toggleState: state.MasterOutputMuted);
 
                     // Loop track pill button (sized to measured text width so "Loop" never truncates at larger scales)
                     bool loopOn = state.MediaLoopEnabled;
@@ -2059,7 +2086,8 @@ namespace OpenPixel.UI
                         : Color.FromArgb((int)(28 + 24 * loopHov), musicInk.R, musicInk.G, musicInk.B));
                     Color loopTxtCol = loopOn ? ThemeSpec.AdaptiveInkForBackground(musicInk) : musicInk;
                     r.DrawTextStr(loopLabel, loopBtn, 10.0f, true, loopTxtCol, hAlign: StringAlignment.Center);
-                    r.AddHitRegion("m-loop", loopBtn, () => state.MediaLoopEnabled = !state.MediaLoopEnabled);
+                    r.AddHitRegion("m-loop", loopBtn, () => state.MediaLoopEnabled = !state.MediaLoopEnabled,
+                        accessibleName: "Repeat track", accessibleRole: AccessibleRole.CheckButton, toggleState: loopOn);
 
                     // Palette button (album gradient toggle) positioned in the bottom control row, clear of the tab bar
                     bool albumBg = s.CardBackground == CardBackgroundMode.AlbumColours;
@@ -2083,7 +2111,7 @@ namespace OpenPixel.UI
                     {
                         s.CardBackground = albumBg ? CardBackgroundMode.Plain : CardBackgroundMode.AlbumColours;
                         ConfigManager.SaveAtomic(state);
-                    });
+                    }, accessibleName: "Album colour background", accessibleRole: AccessibleRole.CheckButton, toggleState: albumBg);
 
                     // Lyrics button + Fullscreen BetterLyrics button right next to it (hidden for local media files)
                     if (!isLocalMedia)
@@ -2096,7 +2124,8 @@ namespace OpenPixel.UI
                         {
                             state.ShowLyricsInIsland = !state.ShowLyricsInIsland;
                             WindowsSystemHooks.RequestUiWake();
-                        });
+                        }, accessibleName: "Show lyrics in island", accessibleRole: AccessibleRole.CheckButton,
+                           toggleState: state.ShowLyricsInIsland);
 
                         // Built-in Fullscreen BetterLyrics button right next to Lyrics
                         var fsBtn = new RectangleF(lyrBtn.Right + 6.0f, top + 137.0f, 24.0f, 24.0f);
@@ -5111,7 +5140,8 @@ namespace OpenPixel.UI
             progress01 = Math.Clamp(progress01, 0.0f, 1.0f);
             var barBox = new RectangleF(barLeft, barY - 7.5f, barWidth, 15.0f);
             r.AddHitRegion("music-scrub", new RectangleF(barLeft, barY - 8.0f, barWidth, 16.0f), null,
-                normX => state.Media.PositionSec = normX * Math.Max(1.0, state.Media.DurationSec));
+                normX => state.Media.PositionSec = normX * Math.Max(1.0, state.Media.DurationSec),
+                accessibleName: "Seek track", accessibleRole: AccessibleRole.Slider, sliderValue: progress01);
 
             float head = barLeft + barWidth * progress01;
             float playT = Math.Clamp(state.PlaySpring.Value / 100.0f, 0.0f, 1.0f);

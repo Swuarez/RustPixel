@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -128,6 +129,16 @@ namespace OpenPixel.UI
                 return cp;
             }
         }
+
+        private string FocusedRegionId()
+        {
+            if (_actionsOpen) return $"qs-act-{_actionIndex}";
+            return _selectedIndex >= 0 ? $"qs-row-{_selectedIndex}" : "";
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "OpenPixel Quick Start",
+                () => _renderer.HitRegions, FocusedRegionId, () => _uiScale);
 
         private void UpdateScaleAndSize()
         {
@@ -890,7 +901,8 @@ namespace OpenPixel.UI
                     9.4f, false, textMuted, hAlign: StringAlignment.Center);
 
                 string capturedAns = _calcResult;
-                _renderer.AddHitRegion("qs-calc", calcCard, () => { CopyToClipboard(capturedAns); HidePalette(); });
+                _renderer.AddHitRegion("qs-calc", calcCard, () => { CopyToClipboard(capturedAns); HidePalette(); },
+                    accessibleName: "Copy result " + capturedAns);
                 cy += CalcCardH + 10.0f;
             }
 
@@ -976,7 +988,8 @@ namespace OpenPixel.UI
                 {
                     _selectedIndex = capIdx;
                     ExecuteItem(capItem);
-                });
+                }, accessibleName: item.Title, accessibleRole: AccessibleRole.ListItem,
+                   accessibleDescription: string.IsNullOrEmpty(item.Subtitle) ? item.TypeBadge : item.Subtitle);
 
                 cy += RowH;
             }
@@ -1005,7 +1018,7 @@ namespace OpenPixel.UI
                 _actionsOpen = !_actionsOpen;
                 if (_actionsOpen) BuildActionsForSelection();
                 RenderNow();
-            });
+            }, accessibleName: "Actions", toggleState: _actionsOpen);
 
             rx = rx - actLblW - 14.0f;
             _renderer.DrawLine(rx, footY + 11.0f, rx, footY + FooterH - 11.0f, dividerCol, 1.0f);
@@ -1015,7 +1028,8 @@ namespace OpenPixel.UI
             float primW = MeasureTextW(primLabel, 10.2f, true) + 8.0f;
             var primRect = new RectangleF(rx - primW - 4.0f, footY, primW, FooterH);
             _renderer.DrawTextStr(primLabel, primRect, 10.2f, true, textPrimary, hAlign: StringAlignment.Far);
-            _renderer.AddHitRegion("qs-primary-btn", new RectangleF(primRect.X, footY + 4.0f, primW + 32.0f, FooterH - 8.0f), ExecuteSelection);
+            _renderer.AddHitRegion("qs-primary-btn", new RectangleF(primRect.X, footY + 4.0f, primW + 32.0f, FooterH - 8.0f), ExecuteSelection,
+                accessibleName: primLabel, accessibleDescription: "Run selected item");
 
             // 5. Raycast Ctrl+K Floating Action Panel Overlay
             if (_actionsOpen && _currentActions.Count > 0)
@@ -1043,7 +1057,8 @@ namespace OpenPixel.UI
                     {
                         _actionIndex = capA;
                         ExecuteSelection();
-                    });
+                    }, accessibleName: a.Label, accessibleRole: AccessibleRole.MenuItem,
+                       accessibleDescription: string.IsNullOrEmpty(a.Shortcut) ? "" : a.Shortcut);
                     ay += apRowH;
                 }
             }

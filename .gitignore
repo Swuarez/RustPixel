@@ -65,6 +65,7 @@ local.properties
 *.tmp
 *.bak
 selftest_*.txt
+unit_test_report.txt
 e2e_*.txt
 st1.txt
 st_final.txt

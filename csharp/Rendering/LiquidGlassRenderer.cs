@@ -7,6 +7,7 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using SkiaSharp;
 
@@ -19,6 +20,15 @@ namespace OpenPixel.Rendering
         public Action OnClick { get; init; }
         public Action<float> OnDrag { get; init; }
         public bool VerticalDrag { get; init; }
+        // Keyboard navigation and UI Automation both read these. They are filled
+        // when the region is added, so the accessible tree always matches the
+        // pixels of the last painted frame.
+        public string AccessibleName { get; init; } = "";
+        public string AccessibleDescription { get; init; } = "";
+        public System.Windows.Forms.AccessibleRole AccessibleRole { get; init; } = System.Windows.Forms.AccessibleRole.Default;
+        public bool? ToggleState { get; init; }
+        public float? SliderValue { get; init; }
+        public bool IsActionable => OnClick != null || OnDrag != null;
     }
 
     // ========================================================================
@@ -1856,10 +1866,82 @@ namespace OpenPixel.Rendering
 
         public bool SuppressHitRegions { get; set; }
 
-        public void AddHitRegion(string id, RectangleF r, Action onClick, Action<float> onDrag = null, bool verticalDrag = false)
+        public void AddHitRegion(string id, RectangleF r, Action onClick, Action<float> onDrag = null, bool verticalDrag = false,
+            string accessibleName = null, System.Windows.Forms.AccessibleRole accessibleRole = System.Windows.Forms.AccessibleRole.Default,
+            bool? toggleState = null, float? sliderValue = null, string accessibleDescription = null)
         {
             if (SuppressHitRegions) return;
-            _hitRegions.Add(new HitRegion { Id = id, Rect = r, OnClick = onClick, OnDrag = onDrag, VerticalDrag = verticalDrag });
+            _hitRegions.Add(new HitRegion
+            {
+                Id = id,
+                Rect = r,
+                OnClick = onClick,
+                OnDrag = onDrag,
+                VerticalDrag = verticalDrag,
+                AccessibleName = !string.IsNullOrWhiteSpace(accessibleName) ? accessibleName : AccessibleLabels.NameFor(id),
+                AccessibleDescription = accessibleDescription ?? "",
+                AccessibleRole = accessibleRole != System.Windows.Forms.AccessibleRole.Default
+                    ? accessibleRole
+                    : AccessibleLabels.RoleFor(id),
+                ToggleState = toggleState,
+                SliderValue = sliderValue
+            });
+        }
+
+        // Topmost region with this id, matching what a pointer click would hit.
+        public HitRegion FindRegion(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            for (int i = _hitRegions.Count - 1; i >= 0; --i)
+            {
+                if (string.Equals(_hitRegions[i].Id, id, StringComparison.Ordinal)) return _hitRegions[i];
+            }
+            return null;
+        }
+
+        public bool HasRegion(string id) => FindRegion(id) != null;
+
+        // Keyboard activation uses the same OnClick path as a pointer click.
+        public bool InvokeRegion(string id)
+        {
+            HitRegion region = FindRegion(id);
+            if (region?.OnClick == null) return false;
+            try { region.OnClick(); return true; }
+            catch { return false; }
+        }
+
+        private readonly Dictionary<string, float> _keyboardSliderValues = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, float> _keyboardSliderPainted = new(StringComparer.Ordinal);
+
+        // Left/Right (or Up/Down) on a focused slider. Continues from the last key
+        // step until a fresh frame paints a new value, so holding or repeating a key
+        // does not snap back to the stale painted value between frames.
+        public bool AdjustRegionSlider(string id, int direction, float step = 0.05f)
+        {
+            HitRegion region = FindRegion(id);
+            if (region?.OnDrag == null) return false;
+            bool hasPainted = region.SliderValue.HasValue;
+            float painted = hasPainted ? region.SliderValue.Value : float.NaN;
+            bool hasTracked = _keyboardSliderValues.TryGetValue(id, out float tracked);
+            bool sameFrame = hasTracked && _keyboardSliderPainted.TryGetValue(id, out float lastPainted) &&
+                             ((hasPainted && lastPainted.Equals(painted)) || (!hasPainted && float.IsNaN(lastPainted)));
+            float current = hasPainted && !sameFrame ? painted : hasTracked ? tracked : hasPainted ? painted : 0.5f;
+            float next = Math.Clamp(current + Math.Sign(direction) * Math.Max(0.001f, step), 0.0f, 1.0f);
+            _keyboardSliderValues[id] = next;
+            _keyboardSliderPainted[id] = painted;
+            try { region.OnDrag(next); return true; }
+            catch { return false; }
+        }
+
+        // A double stroke stays visible on both light and dark glass.
+        public void DrawFocusRing(RectangleF rect, Color accent, bool lightSurface = false)
+        {
+            if (rect.Width <= 0.0f || rect.Height <= 0.0f) return;
+            var ring = new RectangleF(rect.X - 2.0f, rect.Y - 2.0f, rect.Width + 4.0f, rect.Height + 4.0f);
+            float radius = Math.Min(9.0f, Math.Min(ring.Width, ring.Height) * 0.5f);
+            Color contrast = lightSurface ? Color.FromArgb(220, 16, 16, 18) : Color.FromArgb(220, 255, 255, 255);
+            DrawRoundedRect(ring, radius, contrast, 3.6f);
+            DrawRoundedRect(ring, radius, accent, 2.0f);
         }
 
         public bool IsHovered(RectangleF r, float dipX, float dipY) => r.Contains(dipX, dipY);

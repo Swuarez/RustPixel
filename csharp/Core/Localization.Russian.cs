@@ -448,7 +448,7 @@ namespace OpenPixel.Core
             ["Show song title in the closed island"] = "Название трека в свёрнутом островке",
             ["Track name between cover and bars"] = "Название трека между обложкой и полосами",
             ["Always-On required · rises up smoothly with synced Spotify lyrics"] = "Нужен режим «Всегда включено» · плавно поднимается с синхронизированным текстом из Spotify",
-            ["Lock notch open (Screenshot mode · Ctrl+Alt+P)"] = "Держать вырез открытым (режим скриншотов · Ctrl+Alt+P)",
+            ["Lock notch open (Screenshot mode · Ctrl+Alt+L)"] = "Держать вырез открытым (режим скриншотов · Ctrl+Alt+L)",
             ["Keeps the notch open without going to idling until turned off. Everything stays visible in screenshots, OBS, and Discord with Liquid Glass active."] = "Вырез остаётся открытым и не уходит в режим ожидания, пока вы не выключите. Всё остаётся видно на скриншотах, в OBS и Discord при включённом Liquid Glass.",
             ["Mockup music (green visualizer for screenshots)"] = "Демо-музыка (зелёный визуализатор для скриншотов)",
             ["Shows Static Bloom with live animated visualizer & green glow, no audio"] = "Показывает Static Bloom с анимированным визуализатором и зелёным свечением, без звука",

@@ -7,6 +7,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -130,6 +131,10 @@ namespace OpenPixel.UI
                 _analogSweepTimer.Start();
             }
         }
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "OpenPixel desktop widget: " + AccessibleLabels.WidgetName(WidgetType.ToString()),
+                () => _renderer.HitRegions, () => "", () => 1.0f);
 
         private static int BaseWidth(WidgetType t) => t switch
         {
@@ -2857,6 +2862,10 @@ namespace OpenPixel.UI
             }
         }
 
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "Widget options",
+                () => _renderer.HitRegions, () => "", () => 1.0f);
+
         private int ComputeHeight()
         {
             int h = 14; // top + bottom pad
@@ -3057,7 +3066,8 @@ namespace OpenPixel.UI
                     _renderer.DrawTextStr("\u2713", new RectangleF(rect.Right - 24.0f, rect.Y, 18.0f, rect.Height),
                         10.8f, true, accent, hAlign: StringAlignment.Center);
                 }
-                _renderer.AddHitRegion(id, rect, onClick);
+                _renderer.AddHitRegion(id, rect, onClick, accessibleName: label,
+                    accessibleRole: AccessibleRole.CheckButton, toggleState: active);
                 y += rowH;
             }
 
@@ -3091,7 +3101,7 @@ namespace OpenPixel.UI
                     if (_widget.WidgetType == WidgetType.DayClock) _state.Settings.DayClockScalePercent = pct;
                     AuxiliaryWindows.NotifyWidgetLayoutChanged(_state, _widget);
                     ConfigManager.SaveAtomic(_state);
-                });
+                }, accessibleName: "Widget size " + pct + "%", accessibleRole: AccessibleRole.RadioButton, toggleState: sel);
             }
             y += 28.0f;
 
@@ -3116,7 +3126,7 @@ namespace OpenPixel.UI
                     AuxiliaryWindows.NotifyWidgetLayoutChanged(_state, _widget);
                     ConfigManager.SaveAtomic(_state);
                     _widget.RenderNow();
-                });
+                }, accessibleName: "Widget surface " + modes[i], accessibleRole: AccessibleRole.RadioButton, toggleState: sel);
             }
             y += 28.0f;
 
@@ -3138,7 +3148,9 @@ namespace OpenPixel.UI
                     _renderer.FillRoundedRect(r, 8.0f, bg);
                     if (sel) _renderer.DrawRoundedRect(r, 8.0f, Color.FromArgb(165, accent.R, accent.G, accent.B), 1.0f);
                     _renderer.DrawTextStr($"{i + 1}", r, 9.2f, sel, sel ? ink : muted, hAlign: StringAlignment.Center);
-                    _renderer.AddHitRegion($"wm-disp-{dIdx}", r, () => _widget.MoveToDisplay(dIdx));
+                    _renderer.AddHitRegion($"wm-disp-{dIdx}", r, () => _widget.MoveToDisplay(dIdx),
+                        accessibleName: "Show widget on display " + (i + 1).ToString(),
+                        accessibleRole: AccessibleRole.RadioButton, toggleState: sel);
                 }
                 y += 28.0f;
             }
@@ -3196,13 +3208,13 @@ namespace OpenPixel.UI
                     s.DayClockLetterSpacing = Math.Max(0, s.DayClockLetterSpacing - 2);
                     ConfigManager.SaveAtomic(_state);
                     _widget.RenderNow();
-                });
+                }, accessibleName: "Decrease letter spacing");
                 _renderer.AddHitRegion("dc-sp-plus", plusBtn, () =>
                 {
                     s.DayClockLetterSpacing = Math.Min(24, s.DayClockLetterSpacing + 2);
                     ConfigManager.SaveAtomic(_state);
                     _widget.RenderNow();
-                });
+                }, accessibleName: "Increase letter spacing");
                 y += 32.0f;
             }
 

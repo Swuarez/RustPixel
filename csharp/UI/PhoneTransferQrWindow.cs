@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -32,6 +33,9 @@ namespace OpenPixel.UI
         private float _mouseX = -1000.0f;
         private float _mouseY = -1000.0f;
         private string _lastHoverId = "";
+        private string _focusId = "";
+        private bool _focusVisible;
+        internal string FocusedHitId => _focusId;
         private PhoneQrMode _mode = PhoneQrMode.SendFiles;
         // 0 = Link PC / Send Files, 1 = Android App, 2 = iOS App (Wi-Fi PWA)
         private int _qrTab = 0;
@@ -131,9 +135,65 @@ namespace OpenPixel.UI
             Location = new Point(x, y);
         }
 
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, string.IsNullOrWhiteSpace(Text) ? "Phone transfer" : Text,
+                () => _renderer.HitRegions, () => _focusId, () => _uiScale, RequestKeyboardFocusFromAccessibility);
+
+        private void RequestKeyboardFocusFromAccessibility(string id)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action(() => RequestKeyboardFocusFromAccessibility(id))); } catch { } return; }
+            HitRegion region = _renderer.FindRegion(id);
+            _focusId = KeyboardFocus.IsFocusable(region) ? region.Id : "";
+            _focusVisible = _focusId.Length > 0;
+            if (Visible) RenderNow();
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Tab && !e.Control && !e.Alt)
+            {
+                string next = KeyboardFocus.Move(_focusId, _renderer.HitRegions, !e.Shift);
+                if (next.Length > 0)
+                {
+                    _focusId = next;
+                    _focusVisible = true;
+                    RenderNow();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
+            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && _focusId.Length > 0)
+            {
+                HitRegion focused = _renderer.FindRegion(_focusId);
+                if (focused != null && focused.OnClick != null)
+                {
+                    _focusVisible = true;
+                    try { _renderer.InvokeRegion(_focusId); } catch { }
+                    if (Visible) RenderNow();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
+            if ((e.KeyCode == Keys.Left || e.KeyCode == Keys.Right || e.KeyCode == Keys.Up || e.KeyCode == Keys.Down) &&
+                _focusId.Length > 0)
+            {
+                int dx = e.KeyCode == Keys.Left ? -1 : e.KeyCode == Keys.Right ? 1 : 0;
+                int dy = e.KeyCode == Keys.Up ? -1 : e.KeyCode == Keys.Down ? 1 : 0;
+                string next = KeyboardFocus.Directional(_focusId, _renderer.HitRegions, dx, dy);
+                if (next.Length > 0)
+                {
+                    _focusId = next;
+                    _focusVisible = true;
+                    RenderNow();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
             if (e.KeyCode == Keys.Escape)
             {
                 ClosePopover();
@@ -206,7 +266,8 @@ namespace OpenPixel.UI
                     _renderer.G.DrawLine(pen, cx - 4, cy - 4, cx + 4, cy + 4);
                     _renderer.G.DrawLine(pen, cx + 4, cy - 4, cx - 4, cy + 4);
                 }
-                _renderer.AddHitRegion("qr-close", closeCircle, ClosePopover);
+                _renderer.AddHitRegion("qr-close", closeCircle, ClosePopover,
+                    accessibleName: "Close phone transfer");
 
                 // Mode toggle: [ Link PC / Send Files ] | [ Android App ] | [ iOS App ]
                 var modeTrack = new RectangleF(20, 48, lw - 40, 28);
@@ -222,9 +283,12 @@ namespace OpenPixel.UI
                 _renderer.DrawTextStr(isPairMode ? "Link PC" : "Send Files", primaryTab, 8.7f, _qrTab == 0, _qrTab == 0 ? activeInk : textMuted, hAlign: StringAlignment.Center);
                 _renderer.DrawTextStr("Android App", androidTab, 8.7f, _qrTab == 1, _qrTab == 1 ? activeInk : textMuted, hAlign: StringAlignment.Center);
                 _renderer.DrawTextStr("iOS App", iosTab, 8.7f, _qrTab == 2, _qrTab == 2 ? activeInk : textMuted, hAlign: StringAlignment.Center);
-                _renderer.AddHitRegion("qr-mode-files", primaryTab, () => { _qrTab = 0; RenderNow(); });
-                _renderer.AddHitRegion("qr-mode-android", androidTab, () => { _qrTab = 1; RenderNow(); });
-                _renderer.AddHitRegion("qr-mode-ios", iosTab, () => { _qrTab = 2; RenderNow(); });
+                _renderer.AddHitRegion("qr-mode-files", primaryTab, () => { _qrTab = 0; RenderNow(); },
+                    accessibleName: isPairMode ? "Link PC" : "Send Files", accessibleRole: AccessibleRole.PageTab, toggleState: _qrTab == 0);
+                _renderer.AddHitRegion("qr-mode-android", androidTab, () => { _qrTab = 1; RenderNow(); },
+                    accessibleName: "Android App", accessibleRole: AccessibleRole.PageTab, toggleState: _qrTab == 1);
+                _renderer.AddHitRegion("qr-mode-ios", iosTab, () => { _qrTab = 2; RenderNow(); },
+                    accessibleName: "iOS App", accessibleRole: AccessibleRole.PageTab, toggleState: _qrTab == 2);
 
                 // White-backed QR card framed by 4 crisp corner brackets
                 float qrCardSize = 180.0f;
@@ -287,7 +351,7 @@ namespace OpenPixel.UI
                             });
                         }
                         catch { }
-                    });
+                    }, accessibleName: "Preview iOS App in PC Browser");
                 }
                 else if (isPairMode && _qrTab == 0)
                 {
@@ -312,7 +376,7 @@ namespace OpenPixel.UI
                     {
                         LocalNetworkServers.GenerateTwoMinutePairingCode(_state);
                         RenderNow();
-                    });
+                    }, accessibleName: "Generate new pairing code");
                 }
                 else
                 {
@@ -345,7 +409,8 @@ namespace OpenPixel.UI
                     {
                         _state.SendToPhoneIncludeClipboard = !_state.SendToPhoneIncludeClipboard;
                         RenderNow();
-                    });
+                    }, accessibleName: "Share copied text with phone", accessibleRole: AccessibleRole.CheckButton,
+                       toggleState: _state.SendToPhoneIncludeClipboard, accessibleDescription: clipToggle);
 
                     // "+ Pick files from PC" button above Done
                     var pickRect = new RectangleF(20, lh - 92, lw - 40, 32);
@@ -353,7 +418,8 @@ namespace OpenPixel.UI
                     _renderer.FillRoundedRect(pickRect, 16.0f,
                         light ? Color.FromArgb(pickHov ? 36 : 22, 12, 12, 14) : Color.FromArgb(pickHov ? 46 : 28, 255, 255, 255));
                     _renderer.DrawTextStr("+ Pick files from PC", pickRect, 10.0f, true, textPrimary, hAlign: StringAlignment.Center);
-                    _renderer.AddHitRegion("qr-pick-files", pickRect, PickFilesFromPc);
+                    _renderer.AddHitRegion("qr-pick-files", pickRect, PickFilesFromPc,
+                        accessibleName: "Pick files from PC");
                 }
 
                 // Full-width white pill "Done" button at bottom
@@ -361,9 +427,22 @@ namespace OpenPixel.UI
                 bool doneHov = _renderer.IsHovered(doneRect, _mouseX, _mouseY);
                 _renderer.FillRoundedRect(doneRect, 17.0f, doneHov ? Color.White : Color.FromArgb(255, 237, 237, 237));
                 _renderer.DrawTextStr("Done", doneRect, 10.6f, true, Color.FromArgb(255, 16, 16, 18), hAlign: StringAlignment.Center);
-                _renderer.AddHitRegion("qr-done", doneRect, ClosePopover);
+                _renderer.AddHitRegion("qr-done", doneRect, ClosePopover, accessibleName: "Done");
 
                 _lastHoverId = _renderer.HoverId(_mouseX, _mouseY);
+                if (_focusId.Length > 0)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (!KeyboardFocus.IsFocusable(focused))
+                    {
+                        _focusId = "";
+                        _focusVisible = false;
+                    }
+                    else if (_focusVisible)
+                    {
+                        _renderer.DrawFocusRing(focused.Rect, theme.Accent);
+                    }
+                }
                 _renderer.EndLayeredFrame(Handle, Location, 252);
             }
         }
@@ -430,6 +509,9 @@ namespace OpenPixel.UI
             if (e.Button != MouseButtons.Left) return;
             _mouseX = e.X / _uiScale;
             _mouseY = e.Y / _uiScale;
+            HitRegion hit = _renderer.FindRegion(_renderer.HoverId(_mouseX, _mouseY));
+            _focusId = KeyboardFocus.IsFocusable(hit) ? hit.Id : "";
+            _focusVisible = false;
             if (_renderer.DispatchClick(_mouseX, _mouseY)) RenderNow();
         }
 

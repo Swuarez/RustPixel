@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -1418,6 +1419,10 @@ namespace OpenPixel.UI
 
         protected override bool ShowWithoutActivation => true;
 
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "OpenPixel taskbar",
+                () => _renderer.HitRegions, () => "", () => _tbScale);
+
         private int MeasureWidth(int apps, int tray)
         {
             int width = FlarePad * 2 + 24; // concave shoulder pads + left/right inner padding
@@ -1605,7 +1610,7 @@ namespace OpenPixel.UI
             if (startHover > 0.01f)
                 _renderer.FillRoundedRect(startBtn, 10, Color.FromArgb((int)(40 * startHover), 255, 255, 255));
             _renderer.DrawLucideIcon("layout-grid", startBtn.X + 20, cy, 19, theme.TextPrimary);
-            _renderer.AddHitRegion("tb-start", startBtn, OpenStartMenu);
+            _renderer.AddHitRegion("tb-start", startBtn, OpenStartMenu, accessibleName: "Start");
             cursor += 40 + 8;
 
             // Pinned + running apps with true macOS Dock cosine magnification, neighbor spatial nudge & bottom-anchored lift
@@ -1675,7 +1680,9 @@ namespace OpenPixel.UI
 
                 TaskbarApp captured = app;
                 _hoverZones.Add((slot, string.IsNullOrWhiteSpace(app.Label) ? "App" : app.Label, app));
-                _renderer.AddHitRegion($"tb-p-{i}", slot, () => TaskbarApps.Activate(captured));
+                _renderer.AddHitRegion($"tb-p-{i}", slot, () => TaskbarApps.Activate(captured),
+                    accessibleName: string.IsNullOrWhiteSpace(app.Label) ? "App " + (i + 1) : app.Label,
+                    accessibleDescription: app.Running ? (app.IsActive ? "Active window" : "Running") : "");
                 cursor += 46;
             }
 
@@ -1710,7 +1717,7 @@ namespace OpenPixel.UI
                 {
                     WindowsSystemHooks.MediaTogglePlayPause(_state);
                     RenderNow();
-                });
+                }, accessibleName: "Play or pause media", accessibleDescription: songLabel);
                 cursor += 62;
             }
 
@@ -1742,7 +1749,8 @@ namespace OpenPixel.UI
                 float clickScreenX = Left + traySlot.X + traySlot.Width * 0.5f;
                 float clickScreenY = Top + traySlot.Y + traySlot.Height * 0.5f;
                 _renderer.AddHitRegion($"tb-tray-{i}", traySlot, () =>
-                    TrayIcons.InvokeClick(capturedEntry, rightClick: false, (int)clickScreenX, (int)clickScreenY));
+                    TrayIcons.InvokeClick(capturedEntry, rightClick: false, (int)clickScreenX, (int)clickScreenY),
+                    accessibleName: string.IsNullOrWhiteSpace(entry.Tooltip) ? "Tray icon " + (i + 1) : entry.Tooltip);
                 cursor += 26;
             }
 
@@ -1754,7 +1762,9 @@ namespace OpenPixel.UI
             _hoverZones.Add((chevron, _trayExpanded ? "Hide hidden icons" : "Show hidden icons", null));
             _renderer.DrawLucideIcon(_trayExpanded ? "chevron-down" : "chevron-up", chevron.X + chevron.Width * 0.5f, cy, 13.5f,
                 _trayExpanded ? theme.TextPrimary : theme.TextMuted, 1.85f);
-            _renderer.AddHitRegion("tb-overflow", chevron, ToggleTrayOverflow);
+            _renderer.AddHitRegion("tb-overflow", chevron, ToggleTrayOverflow,
+                accessibleName: _trayExpanded ? "Hide hidden tray icons" : "Show hidden tray icons",
+                toggleState: _trayExpanded);
             cursor += 24;
 
             // Status cluster: Wi-Fi / Ethernet, volume, battery -> Native Windows Quick Settings (Win+A)
@@ -1766,14 +1776,14 @@ namespace OpenPixel.UI
 
             var wifi = new RectangleF(cursor + 2, cy - 10, 20, 20);
             DrawNetworkIcon(cursor + 12, cy, theme.TextPrimary);
-            _renderer.AddHitRegion("tb-network", wifi, OpenQuickSettings);
+            _renderer.AddHitRegion("tb-network", wifi, OpenQuickSettings, accessibleName: "Network and quick settings");
             cursor += 24;
 
             var volume = new RectangleF(cursor + 2, cy - 10, 20, 20);
             float statusLevel = _state.MasterOutputMuted ? 0 : _state.MasterVolume;
             _renderer.DrawLucideIcon(statusLevel <= 0 ? "volume-x" : statusLevel > 50 ? "volume-2" : "volume1",
                 cursor + 12, cy, 18.0f, theme.TextPrimary);
-            _renderer.AddHitRegion("tb-volume", volume, OpenQuickSettings);
+            _renderer.AddHitRegion("tb-volume", volume, OpenQuickSettings, accessibleName: "Volume and quick settings");
             cursor += 24;
 
             if (_state.Telemetry.HasBattery)
@@ -1781,7 +1791,7 @@ namespace OpenPixel.UI
                 var battery = new RectangleF(cursor + 1, cy - 8, 23, 16);
                 DrawBatteryIcon(cursor + 12, cy, theme.TextPrimary, _state.Telemetry.BatteryPercent,
                     System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online);
-                _renderer.AddHitRegion("tb-battery", battery, OpenQuickSettings);
+                _renderer.AddHitRegion("tb-battery", battery, OpenQuickSettings, accessibleName: "Battery and quick settings");
             }
             cursor += 26;
 
@@ -1795,7 +1805,7 @@ namespace OpenPixel.UI
             string timeText = _state.Settings.Use24HourClock ? now.ToString("HH:mm") : now.ToString("h:mm tt");
             _renderer.DrawTextStr(timeText, new RectangleF(cursor, cy - 17, 74, 18), 11.8f, true, tbInk, mono: false, hAlign: StringAlignment.Center);
             _renderer.DrawTextStr(now.ToString("M/d/yyyy"), new RectangleF(cursor, cy + 2, 74, 15), 9.6f, false, tbMuted, mono: false, hAlign: StringAlignment.Center);
-            _renderer.AddHitRegion("tb-clock", clockZone, OpenNotificationCenter);
+            _renderer.AddHitRegion("tb-clock", clockZone, OpenNotificationCenter, accessibleName: "Clock and notifications");
             cursor += 74;
 
             cursor += 8;
@@ -1809,7 +1819,7 @@ namespace OpenPixel.UI
             _renderer.DrawLucideIcon("bell", bell.X + 17, cy, 16.5f, theme.TextPrimary);
             if (_state.Notifications.Count > 0)
                 _renderer.FillCircle(bell.Right - 7, bell.Y + 6, 3.5f, Color.FromArgb(255, 255, 69, 58));
-            _renderer.AddHitRegion("tb-bell", bell, OpenNotificationCenter);
+            _renderer.AddHitRegion("tb-bell", bell, OpenNotificationCenter, accessibleName: "Notifications and calendar");
             cursor += 34;
 
             // Show Desktop edge strip (click or drag-over reveals desktop)
@@ -1817,7 +1827,7 @@ namespace OpenPixel.UI
             _hoverZones.Add((showDesk, "Show desktop", null));
             _dragZones.Add((showDesk, null, true));
             _renderer.DrawLine(showDesk.X + 5, cy - 8, showDesk.X + 5, cy + 8, Color.FromArgb(46, 255, 255, 255), 1.2f);
-            _renderer.AddHitRegion("tb-showdesktop", showDesk, TriggerShowDesktop);
+            _renderer.AddHitRegion("tb-showdesktop", showDesk, TriggerShowDesktop, accessibleName: "Show desktop");
 
             // macOS Liquid Glass Dock dual-stroke rim: subtle dark outer edge + crisp overhead specular top highlight (sub-pixel Skia AA)
             Color outerRim = theme.IsLight ? Color.FromArgb(32, 0, 0, 0) : Color.FromArgb(84, 0, 0, 0);
@@ -2748,7 +2758,7 @@ namespace OpenPixel.UI
                         try { Process.Start(new ProcessStartInfo(captured.LaunchPath) { UseShellExecute = true }); } catch { }
                     }
                     Close();
-                });
+                }, accessibleName: entry.Name, accessibleRole: AccessibleRole.ListItem);
             }
 
             _renderer.G.Clip = prevClip;
@@ -2770,6 +2780,10 @@ namespace OpenPixel.UI
         }
 
         protected override bool ShowWithoutActivation => false;
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "OpenPixel Start menu",
+                () => _renderer.HitRegions, () => "", () => K);
 
         protected override CreateParams CreateParams
         {

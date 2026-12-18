@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -126,6 +127,24 @@ namespace OpenPixel.UI
             base.OnDeactivate(e);
             ClosePicker(revertIfUncommitted: false);
         }
+
+        internal string FocusedHitId
+        {
+            get
+            {
+                try
+                {
+                    int idx = (int)MathF.Round(_targetIndex);
+                    if (idx >= 0 && idx < _state.WallpaperFiles.Count) return "wp-card-" + idx;
+                }
+                catch { }
+                return "";
+            }
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "Choose desktop wallpaper",
+                () => _renderer.HitRegions, () => FocusedHitId, () => _dpiScale);
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -370,6 +389,7 @@ namespace OpenPixel.UI
                     _renderer.DrawRoundedRect(cardRect, 14.0f, border, focus > 0.65f ? 2.4f : 1.1f);
 
                     int capIdx = i;
+                    string capName = Path.GetFileNameWithoutExtension(path);
                     _renderer.AddHitRegion("wp-card-" + capIdx, cardRect, () =>
                     {
                         if (MathF.Abs(_targetIndex - capIdx) > 0.35f)
@@ -382,7 +402,9 @@ namespace OpenPixel.UI
                             // Clicking the centered card applies it as your wallpaper
                             ApplySelectedAndClose();
                         }
-                    });
+                    }, accessibleName: string.IsNullOrWhiteSpace(capName) ? "Wallpaper " + (capIdx + 1) : capName,
+                       accessibleRole: AccessibleRole.ListItem,
+                       toggleState: _lastPreviewedIndex == capIdx ? true : null);
                 }
             }
 
@@ -450,7 +472,10 @@ namespace OpenPixel.UI
             Color fg = accent ? ThemeSpec.AdaptiveInkForBackground(theme.Accent) : Color.White;
             _renderer.FillRoundedRect(rect, 10.0f, bg);
             _renderer.DrawTextStr(text, rect, 8.6f, true, fg, hAlign: StringAlignment.Center);
-            _renderer.AddHitRegion(id, rect, onClick);
+            string a11yName = id == "wp-close" ? "Close wallpaper picker" :
+                id == "wp-apply" ? "Apply wallpaper" :
+                id == "wp-random" ? "Random wallpaper" : text;
+            _renderer.AddHitRegion(id, rect, onClick, accessibleName: a11yName);
         }
 
         private static GraphicsPath BuildRounded(RectangleF r, float radius)

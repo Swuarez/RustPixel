@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -27,6 +28,9 @@ namespace OpenPixel.UI
         private bool _dragging = false;
         private Point _dragStartScreen;
         private Point _dragStartForm;
+        private string _focusId = "";
+        private bool _focusVisible;
+        internal string FocusedHitId => _focusId;
 
         public static readonly string DefaultReleaseNotes =
             "Auto Verification Code (OTP) Popup: Android companion automatically detects SMS and all-email verification codes and displays an expanded notch popup with a one-click Copy button.\n" +
@@ -93,6 +97,20 @@ namespace OpenPixel.UI
             }
         }
 
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "What's New in OpenPixel",
+                () => _renderer.HitRegions, () => _focusId, () => 1.0f, RequestKeyboardFocusFromAccessibility);
+
+        private void RequestKeyboardFocusFromAccessibility(string id)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action(() => RequestKeyboardFocusFromAccessibility(id))); } catch { } return; }
+            HitRegion region = _renderer.FindRegion(id);
+            _focusId = KeyboardFocus.IsFocusable(region) ? region.Id : "";
+            _focusVisible = _focusId.Length > 0;
+            RenderNow();
+        }
+
         private void ParseNotes(string raw)
         {
             _items.Clear();
@@ -135,6 +153,31 @@ namespace OpenPixel.UI
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.Tab && !e.Control && !e.Alt)
+            {
+                string next = KeyboardFocus.Move(_focusId, _renderer.HitRegions, !e.Shift);
+                if (next.Length > 0)
+                {
+                    _focusId = next;
+                    _focusVisible = true;
+                    RenderNow();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
+            if (e.KeyCode == Keys.Space && _focusId.Length > 0)
+            {
+                HitRegion focused = _renderer.FindRegion(_focusId);
+                if (focused != null && focused.OnClick != null)
+                {
+                    _focusVisible = true;
+                    try { _renderer.InvokeRegion(_focusId); } catch { }
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+            }
             if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter)
             {
                 Close();
@@ -156,6 +199,9 @@ namespace OpenPixel.UI
         {
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left) return;
+            HitRegion hit = _renderer.FindRegion(_renderer.HoverId(e.X, e.Y));
+            _focusId = KeyboardFocus.IsFocusable(hit) ? hit.Id : "";
+            _focusVisible = false;
             if (_renderer.DispatchClick(e.X, e.Y))
             {
                 RenderNow();
@@ -239,7 +285,7 @@ namespace OpenPixel.UI
             _renderer.FillRoundedRect(closeRect, 13.0f,
                 Color.FromArgb(closeHov ? 44 : 20, theme.TextPrimary.R, theme.TextPrimary.G, theme.TextPrimary.B));
             _renderer.DrawLucideIcon("x", closeRect.X + 13, closeRect.Y + 13, 13.0f, theme.TextPrimary, 1.8f);
-            _renderer.AddHitRegion("wn-close", closeRect, () => Close());
+            _renderer.AddHitRegion("wn-close", closeRect, () => Close(), accessibleName: "Close What's New");
 
             // Divider
             _renderer.DrawLine(24, 80, Width - 24, 80, borderCol, 1.0f);
@@ -291,10 +337,24 @@ namespace OpenPixel.UI
             Color okFill = Color.FromArgb(okHov ? 255 : 232, theme.Accent.R, theme.Accent.G, theme.Accent.B);
             _renderer.FillRoundedRect(okBtn, 17.0f, okFill);
             _renderer.DrawTextStr("Got it", okBtn, 11.4f, true, ThemeSpec.AdaptiveInkForBackground(theme.Accent), hAlign: StringAlignment.Center);
-            _renderer.AddHitRegion("wn-ok", okBtn, () => Close());
+            _renderer.AddHitRegion("wn-ok", okBtn, () => Close(), accessibleName: "Got it");
 
             _renderer.DrawTextStr("Updated automatically · OpenPixel", new RectangleF(24, Height - 52, Width - 170, 22),
                 9.8f, false, theme.TextMuted);
+
+            if (_focusId.Length > 0)
+            {
+                HitRegion focused = _renderer.FindRegion(_focusId);
+                if (!KeyboardFocus.IsFocusable(focused))
+                {
+                    _focusId = "";
+                    _focusVisible = false;
+                }
+                else if (_focusVisible)
+                {
+                    _renderer.DrawFocusRing(focused.Rect, theme.Accent);
+                }
+            }
 
             _renderer.EndLayeredFrame(Handle, Location, 255);
         }

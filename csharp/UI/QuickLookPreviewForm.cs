@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -58,6 +59,9 @@ namespace OpenPixel.UI
         private bool _lastCloseHover = false;
         private bool _lastOpenHover = false;
         private bool _lastBodyHover = false;
+        private string _focusId = "";
+        private bool _focusVisible;
+        internal string FocusedHitId => _focusId;
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
@@ -316,8 +320,43 @@ namespace OpenPixel.UI
             if (Visible) ClosePreview();
         }
 
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, "OpenPixel file preview",
+                () => _renderer.HitRegions, () => _focusId, () => _uiScale, RequestKeyboardFocusFromAccessibility);
+
+        private void RequestKeyboardFocusFromAccessibility(string id)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action(() => RequestKeyboardFocusFromAccessibility(id))); } catch { } return; }
+            HitRegion region = _renderer.FindRegion(id);
+            _focusId = KeyboardFocus.IsFocusable(region) ? region.Id : "";
+            _focusVisible = _focusId.Length > 0;
+            if (Visible) RenderNow();
+        }
+
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == Keys.Tab || keyData == (Keys.Shift | Keys.Tab))
+            {
+                string next = KeyboardFocus.Move(_focusId, _renderer.HitRegions, keyData == Keys.Tab);
+                if (next.Length > 0)
+                {
+                    _focusId = next;
+                    _focusVisible = true;
+                    RenderNow();
+                    return true;
+                }
+            }
+            if ((keyData == Keys.Space || keyData == Keys.Enter) && _focusId.Length > 0)
+            {
+                HitRegion focused = _renderer.FindRegion(_focusId);
+                if (focused != null && focused.OnClick != null)
+                {
+                    _focusVisible = true;
+                    try { _renderer.InvokeRegion(_focusId); } catch { }
+                    return true;
+                }
+            }
             if (keyData == Keys.Escape || keyData == Keys.Space)
             {
                 ClosePreview();
@@ -371,6 +410,9 @@ namespace OpenPixel.UI
             if (e.Button != MouseButtons.Left) return;
             _mouseX = e.X / _uiScale;
             _mouseY = e.Y / _uiScale;
+            HitRegion hit = _renderer.FindRegion(_renderer.HoverId(_mouseX, _mouseY));
+            _focusId = KeyboardFocus.IsFocusable(hit) ? hit.Id : "";
+            _focusVisible = false;
             // Always honor the top-left close button directly even if hit regions are mid-refresh
             if (new RectangleF(6.0f, 4.0f, 30.0f, 30.0f).Contains(_mouseX, _mouseY))
             {
@@ -427,7 +469,7 @@ namespace OpenPixel.UI
                     cHov ? Color.FromArgb(255, 255, 95, 86) : Color.FromArgb(235, 255, 95, 86));
                 if (cHov)
                     _renderer.DrawLucideIcon("x", closeDot.X + 6.5f, closeDot.Y + 6.5f, 7.5f, Color.FromArgb(220, 76, 12, 10), 1.8f);
-                _renderer.AddHitRegion("ql-close", closeHit, ClosePreview);
+                _renderer.AddHitRegion("ql-close", closeHit, ClosePreview, accessibleName: "Close preview");
 
                 var openR = new RectangleF(lw - 70.0f, 7.0f, 58.0f, 24.0f);
                 bool oHov = _renderer.IsHovered(openR, _mouseX, _mouseY);
@@ -441,7 +483,7 @@ namespace OpenPixel.UI
                     {
                         try { Process.Start(new ProcessStartInfo(capPath) { UseShellExecute = true }); } catch { }
                     });
-                });
+                }, accessibleName: "Open file", accessibleDescription: _fileName);
 
                 // Centered macOS Quick Look filename + metadata subtitle
                 float titleW = Math.Max(100.0f, lw - 168.0f);
@@ -509,7 +551,8 @@ namespace OpenPixel.UI
                         _videoPaused = !_videoPaused;
                         if (_videoPaused) _videoDecoder?.Pause();
                         else _videoDecoder?.Resume();
-                    });
+                    }, accessibleName: "Play or pause video", accessibleRole: AccessibleRole.CheckButton,
+                       toggleState: !_videoPaused);
                     _renderer.G.Restore(clipState);
                 }
                 else if (_kind == 3)
@@ -533,6 +576,19 @@ namespace OpenPixel.UI
                 }
 
                 _renderer.DrawRoundedRect(shell, 14.0f, border, 1.0f);
+                if (_focusId.Length > 0)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (!KeyboardFocus.IsFocusable(focused))
+                    {
+                        _focusId = "";
+                        _focusVisible = false;
+                    }
+                    else if (_focusVisible)
+                    {
+                        _renderer.DrawFocusRing(focused.Rect, theme.Accent);
+                    }
+                }
                 _renderer.G.Restore(frameState);
                 _renderer.EndLayeredFrame(Handle, Location, (byte)Math.Clamp((int)(255 * _popAnim), 215, 255));
             }

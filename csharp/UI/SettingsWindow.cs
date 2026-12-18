@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using OpenPixel.Accessibility;
 using OpenPixel.Core;
 using OpenPixel.Rendering;
 using OpenPixel.Services;
@@ -112,8 +113,59 @@ namespace OpenPixel.UI
         private float _windowReveal = 1.0f;
         private float _scrollBarFade = 0.0f;
         private bool _searchFocused;
+        private bool _suppressActivationKeyPress;
+        // Keyboard focus ring over the painted hit regions (Settings is also fully
+        // custom drawn, so WinForms never creates real child controls to focus).
+        private string _focusId = "";
+        private bool _focusVisible;
+        internal string FocusedHitId => _focusId;
         private long _lastSearchPaintMs;
         private long _lastSearchKeystrokeMs;
+
+        protected override AccessibleObject CreateAccessibilityInstance() =>
+            new GlassFormAccessibleObject(this, Text, () => _renderer.HitRegions,
+                () => _focusId, () => _uiScale, RequestKeyboardFocusFromAccessibility);
+
+        private void RequestKeyboardFocusFromAccessibility(string id)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => SetKeyboardFocus(id, true))); } catch { }
+                return;
+            }
+            SetKeyboardFocus(id, true);
+        }
+
+        private void SetKeyboardFocus(string id, bool fromKeyboard)
+        {
+            HitRegion region = _renderer.FindRegion(id);
+            _focusId = KeyboardFocus.IsFocusable(region) ? region.Id : "";
+            _focusVisible = _focusId.Length > 0 && fromKeyboard;
+            if (_focusId.Length > 0)
+            {
+                _searchFocused = false;
+                _cfgFocus = 0;
+                _cfgRenameIdx = -1;
+                try { Focus(); } catch { }
+            }
+            if (!IsDisposed && Visible) RenderNow();
+        }
+
+        private void SetFocusFromKeyboard(string id)
+        {
+            _focusId = id ?? "";
+            _focusVisible = _focusId.Length > 0;
+            if (_focusId.Length > 0 || _searchFocused)
+            {
+                // Moving keyboard focus away from the search caret stops text capture
+                // so Enter/Space act on the focused control instead of the query.
+                if (_focusId.Length > 0) _searchFocused = false;
+            }
+            _lastAnimMs = Environment.TickCount64;
+            if (!_animTimer.Enabled && Visible) _animTimer.Start();
+            RequestRender();
+        }
         private static readonly RectangleF SearchFieldRect = new(12, 50, RailWidth - 24, 32);
         private readonly Dictionary<string, float> _toggleValue = new();
         private readonly Dictionary<string, float> _toggleTarget = new();
@@ -177,7 +229,7 @@ namespace OpenPixel.UI
             new("Show clock when idle", "Toggle the live clock on or off in the resting idle notch", SettingsCategory.Island, "clock time idle resting hide show"),
             new("Show song title in closed island", "Display track name between cover art and equalizer bars", SettingsCategory.Island, "song title track name closed pill"),
             new("Show live lyrics on resting notch", "Display synced Spotify lyrics directly on the resting notch", SettingsCategory.Island, "lyrics spotify resting notch live"),
-            new("Screenshot mode & Privacy", "Lock notch open (Ctrl+Alt+P), mockup music, or hide from screenshots/OBS", SettingsCategory.Island, "screenshot privacy hide obs discord lock open mockup"),
+            new("Screenshot mode & Privacy", "Lock notch open (Ctrl+Alt+L), mockup music, or hide from screenshots/OBS", SettingsCategory.Island, "screenshot privacy hide obs discord lock open mockup"),
             new("Notch modules (Reorder & Toggle)", "Enable, disable, and drag-reorder tabs in the notch", SettingsCategory.Island, "modules tabs reorder drag calendar focus weather stocks notes todo ram storage terminal"),
 
             // Notifications
@@ -363,6 +415,8 @@ namespace OpenPixel.UI
             _draggingValBar = false;
             _dragModulePid = null;
             Cursor = Cursors.Default;
+            _focusId = "";
+            _focusVisible = false;
             _renderer.ClearActiveDrag();
             if (Capture) Capture = false;
             if (!Visible) return;
@@ -517,6 +571,7 @@ namespace OpenPixel.UI
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            _suppressActivationKeyPress = false;
             // A Configs text field takes the keys while it has focus.
             if (_cfgFocus != 0 && _state.ActiveSettingsCat == SettingsCategory.Configs)
             {
@@ -615,8 +670,88 @@ namespace OpenPixel.UI
                 e.Handled = true;
                 return;
             }
+            // Keyboard navigation over the painted hit regions. Typing still goes to
+            // search (and text fields keep their keys); Tab moves a visible focus
+            // ring, Enter/Space invoke, Left/Right adjust sliders, arrows move.
+            if (_recordingShortcutIdx < 0 && _cfgFocus == 0)
+            {
+                if (e.KeyCode == Keys.Tab && !e.Control && !e.Alt)
+                {
+                    string next = KeyboardFocus.Move(_focusId, _renderer.HitRegions, !e.Shift);
+                    if (next.Length > 0)
+                    {
+                        SetFocusFromKeyboard(next);
+                        e.Handled = true;
+                        e.SuppressKeyPress = true;
+                        return;
+                    }
+                }
+                if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) &&
+                    _focusId.Length > 0 && !_searchFocused)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (focused != null && focused.OnClick != null)
+                    {
+                        _focusVisible = true;
+                        if (e.KeyCode == Keys.Space) _suppressActivationKeyPress = true;
+                        try { _renderer.InvokeRegion(_focusId); } catch { }
+                        e.Handled = true;
+                        e.SuppressKeyPress = true;
+                        _lastAnimMs = Environment.TickCount64;
+                        if (!_animTimer.Enabled) _animTimer.Start();
+                        RequestRender();
+                        return;
+                    }
+                }
+                if ((e.KeyCode == Keys.Left || e.KeyCode == Keys.Right || e.KeyCode == Keys.Up || e.KeyCode == Keys.Down) &&
+                    _focusId.Length > 0 && !_searchFocused)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    bool handledArrow = false;
+                    if (focused?.OnDrag != null)
+                    {
+                        bool horizontal = e.KeyCode == Keys.Left || e.KeyCode == Keys.Right;
+                        bool vertical = e.KeyCode == Keys.Up || e.KeyCode == Keys.Down;
+                        if (horizontal || (vertical && focused.VerticalDrag))
+                        {
+                            float step = e.Control ? 0.10f : 0.05f;
+                            int dir = (e.KeyCode == Keys.Right || e.KeyCode == Keys.Down) ? 1 : -1;
+                            handledArrow = _renderer.AdjustRegionSlider(_focusId, dir, step);
+                            if (handledArrow) _focusVisible = true;
+                        }
+                    }
+                    else
+                    {
+                        int dx = e.KeyCode == Keys.Left ? -1 : e.KeyCode == Keys.Right ? 1 : 0;
+                        int dy = e.KeyCode == Keys.Up ? -1 : e.KeyCode == Keys.Down ? 1 : 0;
+                        string next = KeyboardFocus.Directional(_focusId, _renderer.HitRegions, dx, dy);
+                        if (next.Length > 0)
+                        {
+                            SetFocusFromKeyboard(next);
+                            handledArrow = true;
+                        }
+                    }
+                    if (handledArrow)
+                    {
+                        e.Handled = true;
+                        e.SuppressKeyPress = true;
+                        _lastAnimMs = Environment.TickCount64;
+                        if (!_animTimer.Enabled) _animTimer.Start();
+                        RequestRender();
+                        return;
+                    }
+                }
+            }
             if (e.KeyCode == Keys.Escape)
             {
+                if (_focusVisible && _focusId.Length > 0 && string.IsNullOrEmpty(_state.SettingsSearchQuery))
+                {
+                    _focusId = "";
+                    _focusVisible = false;
+                    RequestRender();
+                    e.Handled = true;
+                    return;
+                }
                 if (!string.IsNullOrEmpty(_state.SettingsSearchQuery))
                 {
                     _state.SettingsSearchQuery = "";
@@ -628,6 +763,8 @@ namespace OpenPixel.UI
                 else
                 {
                     _searchFocused = false;
+                    _focusId = "";
+                    _focusVisible = false;
                     DismissWithSwallow();
                 }
                 e.Handled = true;
@@ -649,7 +786,20 @@ namespace OpenPixel.UI
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
             base.OnKeyPress(e);
+            if (_suppressActivationKeyPress)
+            {
+                _suppressActivationKeyPress = false;
+                e.Handled = true;
+                return;
+            }
             if (char.IsControl(e.KeyChar)) return;
+            // Space on a focused button is an activation, not the first character
+            // of a search query.
+            if (e.KeyChar == ' ' && _focusVisible && _focusId.Length > 0 && !_searchFocused)
+            {
+                e.Handled = true;
+                return;
+            }
             if (_cfgFocus != 0 && _state.ActiveSettingsCat == SettingsCategory.Configs)
             {
                 if (_cfgFocus == 1 && _cfgName.Length < 28) _cfgName += e.KeyChar;
@@ -662,6 +812,8 @@ namespace OpenPixel.UI
             if (_state.SettingsSearchQuery.Length >= 24) return;
             // Typing anywhere in Settings goes to search. Showing the focused pulse
             // makes that keyboard capture obvious instead of silently filtering.
+            _focusId = "";
+            _focusVisible = false;
             _searchFocused = true;
             _lastSearchPaintMs = 0;
             _lastSearchKeystrokeMs = Environment.TickCount64;
@@ -1318,6 +1470,7 @@ namespace OpenPixel.UI
                     _renderer.DrawTextStr(label, new RectangleF(row.X + 36, row.Y, row.Width - 52, navH), 11.0f, active, rowText);
 
                     var capCat = cat;
+                    bool catActive = active;
                     _renderer.AddHitRegion($"cat-{i}", row, () =>
                     {
                         _langDropdownOpen = false;
@@ -1330,7 +1483,7 @@ namespace OpenPixel.UI
                         _lastAnimMs = Environment.TickCount64;
                         _animTimer.Start();
                         RenderNow();
-                    });
+                    }, accessibleName: label, accessibleRole: AccessibleRole.PageTab, toggleState: catActive);
                 }
 
                 if (_visibleCats.Count == 0)
@@ -1727,7 +1880,7 @@ namespace OpenPixel.UI
                         py += placementH + 20.0f;
 
                         Section("SCREENSHOT & PRIVACY", paneX, ref py, contentTheme);
-                        ToggleCard("Lock notch open (Screenshot mode · Ctrl+Alt+P)", "Keeps the notch open without going to idling until turned off. Everything stays visible in screenshots, OBS, and Discord with Liquid Glass active.", paneX, ref py, paneW,
+                        ToggleCard("Lock notch open (Screenshot mode · Ctrl+Alt+L)", "Keeps the notch open without going to idling until turned off. Everything stays visible in screenshots, OBS, and Discord with Liquid Glass active.", paneX, ref py, paneW,
                             s.ScreenshotModeBypass, "shotbypass", cardBg, hairline, contentTheme, () =>
                             {
                                 s.ScreenshotModeBypass = !s.ScreenshotModeBypass;
@@ -2001,7 +2154,8 @@ namespace OpenPixel.UI
                                     act ? Color.FromArgb(255, 16, 16, 18) : contentTheme.TextPrimary, hAlign: StringAlignment.Center);
                                 EasySnapShortcut capSc = shortcuts[i];
                                 if (ControlVisible(br))
-                                    _renderer.AddHitRegion($"es-sc-{i}", br, () => { s.EasySnapShortcut = capSc; NotifyChanged(); });
+                                    _renderer.AddHitRegion($"es-sc-{i}", br, () => { s.EasySnapShortcut = capSc; NotifyChanged(); },
+                                        accessibleName: EasySnapService.ShortcutDisplayName(capSc), accessibleRole: AccessibleRole.RadioButton, toggleState: act);
                             }
                             py += 44.0f;
                         }
@@ -2028,7 +2182,8 @@ namespace OpenPixel.UI
                                 _renderer.DrawTextStr(mLabel, mr, 9.0f, act, act ? ThemeSpec.AdaptiveInkForBackground(contentTheme.Accent) : contentTheme.TextPrimary, hAlign: StringAlignment.Center);
                                 int capM = m;
                                 if (ControlVisible(mr))
-                                    _renderer.AddHitRegion($"es-mon-{m}", mr, () => { _state.EasySnapSelectedMonitorIdx = capM; EasySnapService.PreviewMonitorLayout(_state, screens[capM]); RenderNow(); });
+                                    _renderer.AddHitRegion($"es-mon-{m}", mr, () => { _state.EasySnapSelectedMonitorIdx = capM; EasySnapService.PreviewMonitorLayout(_state, screens[capM]); RenderNow(); },
+                                        accessibleName: mLabel, accessibleRole: AccessibleRole.RadioButton, toggleState: act);
                                 mx += mw + 8.0f;
                                 if (mx + 120.0f > paneX + paneW) { mx = paneX; py += 34.0f; }
                             }
@@ -2065,7 +2220,7 @@ namespace OpenPixel.UI
                                         mCfg.Layout = capP;
                                         NotifyChanged();
                                         EasySnapService.PreviewMonitorLayout(_state, selScr);
-                                    });
+                                    }, accessibleName: EasySnapService.PresetDisplayName(capP), accessibleRole: AccessibleRole.RadioButton, toggleState: act);
                             }
                             py += 86.0f;
 
@@ -2795,7 +2950,8 @@ namespace OpenPixel.UI
                             _renderer.FillRoundedRect(pill, 8, Color.FromArgb(24, 255, 255, 255));
                             _renderer.DrawTextStr(val, pill, 10.0f, true, rec ? Color.White : contentTheme.Accent, mono: true, hAlign: StringAlignment.Center);
                             if (ControlVisible(rowRect))
-                                _renderer.AddHitRegion($"hk-{i}", rowRect, () => { _recordingShortcutIdx = cap; RequestRender(); });
+                                _renderer.AddHitRegion($"hk-{i}", rowRect, () => { _recordingShortcutIdx = cap; RequestRender(); },
+                                    accessibleName: labels[i] + " shortcut", accessibleDescription: GetShortcutValue(i));
                             ky += 42.0f;
                         }
                         Hairline(paneX + 16, ky, paneW - 32, hairline, contentTheme);
@@ -3089,11 +3245,14 @@ namespace OpenPixel.UI
 
                                 int capIdx = i;
                                 string capName = profile.Name;
-                                SmallButton("Use", useX, btnY, useW, contentTheme, () => UseProfileByName(capName), !active);
-                                SmallButton("Copy", copyX, btnY, copyW, contentTheme, () => CopyProfileToClipboard(capName));
+                                SmallButton("Use", useX, btnY, useW, contentTheme, () => UseProfileByName(capName), !active,
+                                    accessibleName: "Use profile " + capName);
+                                SmallButton("Copy", copyX, btnY, copyW, contentTheme, () => CopyProfileToClipboard(capName),
+                                    accessibleName: "Copy profile " + capName + " to clipboard");
                                 if (renaming)
                                 {
-                                    AccentButton("Save", renameX, btnY, renameW, contentTheme, CommitRename);
+                                    AccentButton("Save", renameX, btnY, renameW, contentTheme, CommitRename,
+                                        accessibleName: "Save profile name");
                                 }
                                 else
                                 {
@@ -3103,9 +3262,10 @@ namespace OpenPixel.UI
                                         _cfgRenameText = capName;
                                         _cfgFocus = 3;
                                         RequestRender();
-                                    });
+                                    }, accessibleName: "Rename profile " + capName);
                                 }
-                                SmallButton("Delete", deleteX, btnY, deleteW, contentTheme, () => DeleteProfileByName(capName), true);
+                                SmallButton("Delete", deleteX, btnY, deleteW, contentTheme, () => DeleteProfileByName(capName), true,
+                                    accessibleName: "Delete profile " + capName);
                                 py += rowH + 4.0f;
                             }
                         }
@@ -3147,6 +3307,33 @@ namespace OpenPixel.UI
                 if (_versionDropdownOpen && _state.ActiveSettingsCat == SettingsCategory.About && !_versionAnchorRect.IsEmpty)
                 {
                     RenderVersionDropdownPopup(_versionAnchorRect);
+                }
+
+                // Focus ring uses the same hit regions as the pointer. It is painted
+                // last so it sits over the control without touching hit testing.
+                if (_focusId.Length > 0)
+                {
+                    HitRegion focused = _renderer.FindRegion(_focusId);
+                    if (!KeyboardFocus.IsFocusable(focused))
+                    {
+                        _focusId = "";
+                        _focusVisible = false;
+                    }
+                    else if (_focusVisible)
+                    {
+                        bool inScrollingContent = focused.Rect.X >= ContentLeft - 12.0f && focused.Rect.Bottom > viewTop;
+                        if (inScrollingContent)
+                        {
+                            var ringClip = _renderer.G.Save();
+                            _renderer.G.SetClip(new RectangleF(paneX - 8.0f, viewTop, paneW + 26.0f, viewH), CombineMode.Intersect);
+                            _renderer.DrawFocusRing(focused.Rect, theme.Accent);
+                            _renderer.G.Restore(ringClip);
+                        }
+                        else
+                        {
+                            _renderer.DrawFocusRing(focused.Rect, theme.Accent);
+                        }
+                    }
                 }
 
                 _renderer.EndLayeredFrame(Handle, Location, (byte)Math.Clamp((int)MathF.Round(254.0f * _windowReveal), 0, 254));
@@ -3474,7 +3661,7 @@ namespace OpenPixel.UI
                 {
                     onToggle();
                     _toggleTarget[key] = !value ? 1.0f : 0.0f;
-                });
+                }, accessibleName: title, accessibleRole: AccessibleRole.CheckButton, toggleState: value);
             }
 
             y += scaledRowH;
@@ -3525,7 +3712,10 @@ namespace OpenPixel.UI
             _renderer.DrawTextStr(valueText, new RectangleF(x + w - valW, trackY - valH * 0.42f, valW, valH), 10.0f, false, Color.FromArgb(255, 205, 205, 210), mono: true, hAlign: StringAlignment.Far);
 
             var slideArea = new RectangleF(track.X - 8, trackY - 14, track.Width + 16, 30);
-            if (ControlVisible(slideArea)) _renderer.AddHitRegion($"fsld-{key}", slideArea, null, onSlide);
+            if (ControlVisible(slideArea))
+                _renderer.AddHitRegion($"fsld-{key}", slideArea, null, onSlide,
+                    accessibleName: title, accessibleRole: AccessibleRole.Slider,
+                    sliderValue: Math.Clamp(norm01, 0.0f, 1.0f), accessibleDescription: valueText);
 
             y += rowH;
             _renderer.DrawLine(x, y, x + w, y, Color.FromArgb(255, 30, 30, 32), 1.0f);
@@ -3689,6 +3879,7 @@ namespace OpenPixel.UI
                 if (ControlVisible(rect))
                 {
                     string capturedId = c.Id;
+                    bool cardSelected = selected;
                     _renderer.AddHitRegion($"wcard-{c.Id}", rect, () =>
                     {
                         if (s.IslandWidgets.Contains(capturedId))
@@ -3701,7 +3892,8 @@ namespace OpenPixel.UI
                             s.IslandWidgets.Add(capturedId);
                         }
                         NotifyChanged();
-                    });
+                    }, accessibleName: c.Title, accessibleRole: AccessibleRole.CheckButton,
+                       toggleState: cardSelected, accessibleDescription: c.Desc);
                 }
 
                 // Desktop pin monitor button (registered AFTER card so it always receives clicks)
@@ -3716,7 +3908,7 @@ namespace OpenPixel.UI
                     {
                         AuxiliaryWindows.ToggleDesktopWidget(_state, dt);
                         NotifyChanged();
-                    });
+                    }, accessibleName: "Show " + c.Title + " on desktop", accessibleRole: AccessibleRole.CheckButton, toggleState: pinned);
                 }
 
                 // Order badge circle (1-4 white fill or + outline)
@@ -3788,7 +3980,9 @@ namespace OpenPixel.UI
                 if (ControlVisible(pill))
                 {
                     SurfaceTheme cap = item.Theme;
-                    _renderer.AddHitRegion($"thm-{item.Theme}", pill, () => onPick(cap));
+                    bool pillActive = isAct;
+                    _renderer.AddHitRegion($"thm-{item.Theme}", pill, () => onPick(cap),
+                        accessibleName: "Surface theme " + item.Label, accessibleRole: AccessibleRole.RadioButton, toggleState: pillActive);
                 }
                 cx += pw + gap;
             }
@@ -3816,7 +4010,10 @@ namespace OpenPixel.UI
                 if (ControlVisible(pill))
                 {
                     int cap = item.Index;
-                    _renderer.AddHitRegion($"fnt-{item.Index}", pill, () => onPick(cap));
+                    string fontLabel = item.Label;
+                    bool fontActive = isAct;
+                    _renderer.AddHitRegion($"fnt-{item.Index}", pill, () => onPick(cap),
+                        accessibleName: "Font " + fontLabel, accessibleRole: AccessibleRole.RadioButton, toggleState: fontActive);
                 }
                 cx += pw + 4.0f;
             }
@@ -4362,7 +4559,8 @@ namespace OpenPixel.UI
                 {
                     onToggle();
                     _toggleTarget[key] = !value ? 1.0f : 0.0f;
-                });
+                }, accessibleName: title, accessibleRole: AccessibleRole.CheckButton,
+                   toggleState: value, accessibleDescription: sub);
             }
             y += stepH;
         }
@@ -4387,7 +4585,10 @@ namespace OpenPixel.UI
             _renderer.FillRoundedRect(pill, 14, Color.FromArgb(28, 255, 255, 255));
             _renderer.DrawRoundedRect(pill, 14, Color.FromArgb(60, 255, 255, 255), 1.0f);
             _renderer.DrawTextStr(buttonLabel, pill, 10.5f, true, theme.TextPrimary, hAlign: StringAlignment.Center);
-            if (ControlVisible(card)) _renderer.AddHitRegion($"apill-{key}", card, onAction);
+            if (ControlVisible(card))
+                _renderer.AddHitRegion($"apill-{key}", card, onAction,
+                    accessibleName: title, accessibleRole: AccessibleRole.PushButton,
+                    accessibleDescription: sub);
             y += stepH;
         }
 
@@ -4411,7 +4612,8 @@ namespace OpenPixel.UI
                 {
                     onToggle();
                     _toggleTarget[key] = !value ? 1.0f : 0.0f;
-                });
+                }, accessibleName: title, accessibleRole: AccessibleRole.CheckButton,
+                   toggleState: value, accessibleDescription: sub);
             }
             y += rowH;
         }
@@ -4489,7 +4691,10 @@ namespace OpenPixel.UI
             }
 
             var slideArea = new RectangleF(track.X - 8, y, track.Width + 16, SliderH);
-            if (ControlVisible(slideArea)) _renderer.AddHitRegion($"sld-{key}", slideArea, null, onSlide);
+            if (ControlVisible(slideArea))
+                _renderer.AddHitRegion($"sld-{key}", slideArea, null, onSlide,
+                    accessibleName: label, accessibleRole: AccessibleRole.Slider,
+                    sliderValue: Math.Clamp(norm01, 0.0f, 1.0f), accessibleDescription: value);
             y += SliderH;
         }
 
@@ -4543,13 +4748,15 @@ namespace OpenPixel.UI
                     {
                         _segTarget[key] = cap;
                         onSelect(cap);
-                    });
+                    }, accessibleName: label + ": " + items[i], accessibleRole: AccessibleRole.RadioButton,
+                       toggleState: act, accessibleDescription: sub);
                 }
             }
             y += segRowH;
         }
 
-        private void AccentButton(string label, float x, float y, float w, ThemeSpec theme, Action onClick, bool enabled = true)
+        private void AccentButton(string label, float x, float y, float w, ThemeSpec theme, Action onClick, bool enabled = true,
+            string accessibleName = null)
         {
             if (!IsRowVisible(y, 32.0f)) return;
             var rect = new RectangleF(x, y, w, 32);
@@ -4564,17 +4771,20 @@ namespace OpenPixel.UI
                 _renderer.FillRoundedRect(rect, 9, Color.FromArgb(255, 30, 30, 34));
                 _renderer.DrawTextStr(label, rect, 10.5f, false, Color.FromArgb(255, 110, 110, 116), hAlign: StringAlignment.Center);
             }
-            if (enabled && ControlVisible(rect)) _renderer.AddHitRegion($"btn-{label}", rect, onClick);
+            if (enabled && ControlVisible(rect))
+                _renderer.AddHitRegion($"btn-{label}", rect, onClick, accessibleName: accessibleName ?? label);
         }
 
-        private void SmallButton(string label, float x, float y, float w, ThemeSpec theme, Action onClick, bool enabled = true)
+        private void SmallButton(string label, float x, float y, float w, ThemeSpec theme, Action onClick, bool enabled = true,
+            string accessibleName = null)
         {
             if (!IsRowVisible(y, 30.0f)) return;
             var rect = new RectangleF(x, y, w, 30);
             float hover = enabled ? GetHover($"btn-{label}", _renderer.IsHovered(rect, _mouseX, _mouseY)) : 0.0f;
             _renderer.FillRoundedRect(rect, 8, Color.FromArgb(enabled ? (int)(22 + 14 * hover) : 14, 255, 255, 255));
             _renderer.DrawTextStr(label, rect, 10.0f, true, enabled ? theme.TextPrimary : Color.FromArgb(255, 110, 110, 116), hAlign: StringAlignment.Center);
-            if (enabled && ControlVisible(rect)) _renderer.AddHitRegion($"btn-{label}", rect, onClick);
+            if (enabled && ControlVisible(rect))
+                _renderer.AddHitRegion($"btn-{label}", rect, onClick, accessibleName: accessibleName ?? label);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -4584,6 +4794,12 @@ namespace OpenPixel.UI
             float ly = e.Y / _uiScale;
             _mouseX = lx;
             _mouseY = ly;
+            if (e.Button == MouseButtons.Left)
+            {
+                HitRegion hit = _renderer.FindRegion(_renderer.HoverId(lx, ly));
+                _focusId = KeyboardFocus.IsFocusable(hit) ? hit.Id : "";
+                _focusVisible = false;
+            }
             // A click outside a Configs field lets the field go.
             if (_cfgFocus != 0)
             {
