@@ -252,7 +252,7 @@ namespace OpenPixel.UI
                     r.DrawTextStr(topic, topicRect, 10.8f, true, theme.TextPrimary);
                     r.AddHitRegion("w-focus-topic", topicRect, () =>
                     {
-                        string next = TextPromptForm.Ask("Focus topic", "Label for your focus session:", topic == "Focus timer" ? "" : topic);
+                        string next = TextPromptForm.Ask(state, "Focus topic", "Label for your focus session:", topic == "Focus timer" ? "" : topic);
                         if (next != null) state.FocusTimerLabel = string.IsNullOrWhiteSpace(next) ? "Focus timer" : next.Trim();
                     });
                     r.DrawTextStr(state.FocusTimerTotalMin + " + " + state.FocusTimerBreakMin + " " + Localization.T("min"),
@@ -461,7 +461,7 @@ namespace OpenPixel.UI
                     r.DrawLucideIcon("plus", plusCx, plusCy, 10.5f, theme.TextPrimary);
                     r.AddHitRegion("w-todo-add", new RectangleF(plusCx - 12, plusCy - 12, 24, 24), () =>
                     {
-                        string task = TextPromptForm.Ask("New task", "Add a to-do item:", "");
+                        string task = TextPromptForm.Ask(state, "New task", "Add a to-do item:", "");
                         if (!string.IsNullOrWhiteSpace(task))
                         {
                             state.TodoList.Add(new TodoItem { Text = task.Trim(), Done = false });

@@ -33,7 +33,7 @@ namespace OpenPixel.UI
 
         public static void SetGitHubUsername(GlobalAppState state)
         {
-            string value = TextPromptForm.Ask("GitHub username", "Your public GitHub username, without the @. The contribution graph is read from github.com.", state.Settings.GitHubUsername);
+            string value = TextPromptForm.Ask(state, "GitHub username", "Your public GitHub username, without the @. The contribution graph is read from github.com.", state.Settings.GitHubUsername);
             if (value == null) return;
             value = value.Trim().TrimStart('@').Trim();
             state.Settings.GitHubUsername = value;
@@ -87,9 +87,9 @@ namespace OpenPixel.UI
             }
             else
             {
-                string baseUrl = TextPromptForm.Ask("Custom provider", "OpenAI-compatible base URL, for example http://127.0.0.1:1234/v1", state.Settings.AiBaseUrl);
+                string baseUrl = TextPromptForm.Ask(state, "Custom provider", "OpenAI-compatible base URL, for example http://127.0.0.1:1234/v1", state.Settings.AiBaseUrl);
                 if (baseUrl != null) state.Settings.AiBaseUrl = baseUrl.Trim();
-                string model = TextPromptForm.Ask("Model", "Model name to send to your endpoint", state.Settings.AiModel);
+                string model = TextPromptForm.Ask(state, "Model", "Model name to send to your endpoint", state.Settings.AiModel);
                 if (model != null) state.Settings.AiModel = model.Trim();
             }
             state.AiChatError = "";
@@ -98,7 +98,7 @@ namespace OpenPixel.UI
 
         public static void EditAiModel(GlobalAppState state)
         {
-            string value = TextPromptForm.Ask("AI model", "Model name for " + state.Settings.AiProvider, state.Settings.AiModel);
+            string value = TextPromptForm.Ask(state, "AI model", "Model name for " + state.Settings.AiProvider, state.Settings.AiModel);
             if (value == null) return;
             state.Settings.AiModel = value.Trim();
             Save(state);
@@ -106,7 +106,7 @@ namespace OpenPixel.UI
 
         public static void EditAiBaseUrl(GlobalAppState state)
         {
-            string value = TextPromptForm.Ask("AI base URL", "OpenAI-compatible base URL", state.Settings.AiBaseUrl);
+            string value = TextPromptForm.Ask(state, "AI base URL", "OpenAI-compatible base URL", state.Settings.AiBaseUrl);
             if (value == null) return;
             state.Settings.AiBaseUrl = value.Trim();
             Save(state);
@@ -116,7 +116,7 @@ namespace OpenPixel.UI
         {
             string provider = state.Settings.AiProvider;
             string current = CredentialStore.Read(FeatureCredentialTargets.AiApiKey(provider));
-            string value = TextPromptForm.AskSecret("AI API key", "Stored in Windows Credential Manager for " + provider + ". Leave empty to remove it.",
+            string value = TextPromptForm.AskSecret(state, "AI API key", "Stored in Windows Credential Manager for " + provider + ". Leave empty to remove it.",
                 string.IsNullOrEmpty(current) ? "" : "saved");
             if (value == null) return;
             if (value == "saved" && !string.IsNullOrEmpty(current)) return;

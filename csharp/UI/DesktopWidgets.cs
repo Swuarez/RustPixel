@@ -1377,7 +1377,7 @@ namespace OpenPixel.UI
             _renderer.DrawTextStr(title, titleRect, 13.5f * k, true, ink);
             _renderer.AddHitRegion("focus-rename", titleRect, () =>
             {
-                string next = TextPromptForm.Ask("Focus label", "What are you focusing on?", _state.FocusTimerLabel ?? "focus");
+                string next = TextPromptForm.Ask(_state, "Focus label", "What are you focusing on?", _state.FocusTimerLabel ?? "focus");
                 if (!string.IsNullOrWhiteSpace(next))
                 {
                     _state.FocusTimerLabel = next.Trim();
@@ -2132,6 +2132,7 @@ namespace OpenPixel.UI
         {
             string steamCurrent = CredentialStore.Read(FeatureCredentialTargets.SteamApiKey);
             string steamNew = TextPromptForm.AskSecret(
+                state,
                 "Steam Web API Key",
                 "Optional: paste your Steam Web API key (steamcommunity.com/dev/apikey) to show online Steam friends. Leave blank to keep/skip.",
                 steamCurrent);
@@ -2143,6 +2144,7 @@ namespace OpenPixel.UI
 
             string xboxCurrent = CredentialStore.Read(FeatureCredentialTargets.XboxApiKey);
             string xboxNew = TextPromptForm.AskSecret(
+                state,
                 "Xbox Live API Key (OpenXBL)",
                 "Optional: paste your OpenXBL API key (xbl.io) to show online Xbox friends. Leave blank to keep/skip.",
                 xboxCurrent);

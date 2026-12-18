@@ -441,7 +441,11 @@ namespace OpenPixel
         private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
         private const int GWL_STYLE = -16;
+        private const int GWL_EXSTYLE = -20;
         private const long WS_CAPTION = 0x00C00000;
+        private const long WS_EX_TOOLWINDOW = 0x00000080;
+        private const long WS_EX_LAYERED = 0x00080000;
+        private const long WS_EX_NOACTIVATE = 0x08000000;
 
         private static HashSet<IntPtr> SnapshotProcessWindows(uint processId, IntPtr exclude)
         {
@@ -463,10 +467,22 @@ namespace OpenPixel
                 if (h == islandHandle || baseline.Contains(h) || !IsWindowVisible(h)) return true;
                 GetWindowThreadProcessId(h, out uint pid);
                 if (pid != processId) return true;
-                // A real dialog carries a caption; tooltips and popup notifications
-                // do not. Reading the title would send a message to the UI thread,
-                // which is exactly the thread that may be spinning.
-                if (((long)GetWindowLongPtrW(h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return true;
+                // A real dialog is either captioned, or one of the app's borderless
+                // Liquid Glass dialogs: an activatable, non-layered window of dialog
+                // size with no WS_EX_TOOLWINDOW. Tooltips and notifications are
+                // layered or tool windows. Reading the title would send a message to
+                // the UI thread, which is exactly the thread that may be spinning.
+                long style = (long)GetWindowLongPtrW(h, GWL_STYLE);
+                if ((style & WS_CAPTION) == WS_CAPTION)
+                {
+                    found = h;
+                    return false;
+                }
+                long exStyle = (long)GetWindowLongPtrW(h, GWL_EXSTYLE);
+                bool glassDialog = (exStyle & (WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE)) == 0 &&
+                    Win32Layered.GetWindowRect(h, out Win32Layered.RECT rect) &&
+                    rect.right - rect.left >= 300 && rect.bottom - rect.top >= 200;
+                if (!glassDialog) return true;
                 found = h;
                 return false;
             }, IntPtr.Zero);

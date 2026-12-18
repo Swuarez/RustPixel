@@ -2043,7 +2043,7 @@ namespace OpenPixel.UI
                                 new RectangleF(paneX, py + 8, paneW - 120, 20), 9.6f, false, contentTheme.TextMuted);
                             AccentButton("+ Add app", paneX + paneW - 108, py + 2, 108, contentTheme, () =>
                             {
-                                string app = TextPromptForm.Ask("Exclude notification app",
+                                string app = TextPromptForm.Ask(_state, "Exclude notification app",
                                     "Enter the app name to mute in OpenPixel notifications (e.g. Discord, Slack, Chrome):", "");
                                 if (!string.IsNullOrWhiteSpace(app))
                                 {
@@ -2146,7 +2146,7 @@ namespace OpenPixel.UI
                             AccentButton("Open picker", wpBtnX, wpBtnY, ruPicker ? 124.0f : 96.0f, contentTheme, IslandMainForm.ToggleWallpaperPicker);
                             SmallButton("Hotkey", wpBtnX + (ruPicker ? 130.0f : 102.0f), wpBtnY + 1.0f, ruPicker ? 132.0f : 86.0f, contentTheme, () =>
                             {
-                                string next = TextPromptForm.Ask("Wallpaper picker shortcut",
+                                string next = TextPromptForm.Ask(_state, "Wallpaper picker shortcut",
                                     "Global hotkey (e.g. Ctrl+Alt+W, Alt+W, F9):", wpKey);
                                 if (!string.IsNullOrWhiteSpace(next))
                                 {
@@ -2550,7 +2550,7 @@ namespace OpenPixel.UI
                                 new RectangleF(paneX, py + 24, paneW - 220, 28), 9.2f, false, contentTheme.TextMuted, noWrap: false);
                             SmallButton("Change key", paneX + paneW - 210, py + 10, 98, contentTheme, () =>
                             {
-                                string next = TextPromptForm.Ask("Radial converter shortcut",
+                                string next = TextPromptForm.Ask(_state, "Radial converter shortcut",
                                     "Hold key or shortcut (e.g. Fn, Alt+Q, F8, Ctrl+Alt+C):", radialKey);
                                 if (!string.IsNullOrWhiteSpace(next))
                                 {

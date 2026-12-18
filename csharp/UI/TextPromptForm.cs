@@ -1,108 +1,52 @@
-using System;
 using System.Drawing;
 using System.Windows.Forms;
+using OpenPixel.Core;
 
 namespace OpenPixel.UI
 {
-    // Minimal single-line prompt so settings can collect a list of tickers
-    // without adding a second window class per field.
-    public sealed class TextPromptForm : Form
+    // Single-line prompt for settings and feature names (GitHub username, AI
+    // provider values, API keys, hotkeys, labels) on the shared glass dialog.
+    public sealed class TextPromptForm : GlassDialogForm
     {
+        private readonly string _description;
+        private readonly RectangleF _well;
         private readonly TextBox _input;
         private string _result;
 
-        private TextPromptForm(string title, string description, string initial, bool secret = false)
+        private TextPromptForm(GlobalAppState state, string title, string description, string initial, bool secret)
+            : base(state, title, "", 440, 240)
         {
-            Text = title;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterScreen;
-            TopMost = true;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ShowInTaskbar = true;
-            BackColor = Color.FromArgb(18, 18, 22);
-            ForeColor = Color.FromArgb(239, 237, 232);
-            ClientSize = new Size(400, 132);
-
-            var label = new Label
-            {
-                Text = description,
-                Left = 16,
-                Top = 14,
-                Width = 368,
-                Height = 32,
-                ForeColor = Color.FromArgb(185, 182, 174)
-            };
-            Controls.Add(label);
-
-            _input = new TextBox
-            {
-                Left = 16,
-                Top = 50,
-                Width = 368,
-                Text = initial ?? "",
-                UseSystemPasswordChar = secret,
-                BackColor = Color.FromArgb(30, 30, 36),
-                ForeColor = Color.FromArgb(239, 237, 232),
-                BorderStyle = BorderStyle.FixedSingle
-            };
-            Controls.Add(_input);
-
-            var ok = new Button
-            {
-                Text = "Save",
-                Left = 216,
-                Top = 88,
-                Width = 80,
-                Height = 28,
-                DialogResult = DialogResult.OK,
-                BackColor = Color.FromArgb(60, 120, 220),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            ok.FlatAppearance.BorderSize = 0;
-            Controls.Add(ok);
-
-            var cancel = new Button
-            {
-                Text = "Cancel",
-                Left = 304,
-                Top = 88,
-                Width = 80,
-                Height = 28,
-                DialogResult = DialogResult.Cancel,
-                BackColor = Color.FromArgb(40, 40, 46),
-                ForeColor = Color.FromArgb(220, 220, 226),
-                FlatStyle = FlatStyle.Flat
-            };
-            cancel.FlatAppearance.BorderSize = 0;
-            Controls.Add(cancel);
-
-            AcceptButton = ok;
-            CancelButton = cancel;
-            Shown += (_, _) =>
-            {
-                try { OpenPixel.Rendering.Win32Layered.SetForegroundWindow(Handle); } catch { }
-                BringToFront();
-                Activate();
-                _input.Focus();
-                _input.SelectAll();
-            };
-            FormClosing += (_, e) =>
-            {
-                if (DialogResult == DialogResult.OK) _result = _input.Text;
-            };
+            _description = description ?? "";
+            _well = new RectangleF(24, 142, 392, 42);
+            _input = AddInput(_well, initial ?? "", secret: secret);
         }
 
-        public static string Ask(string title, string description, string initial)
+        protected override void PaintBody()
         {
-            using var form = new TextPromptForm(title, description, initial);
+            Renderer.DrawTextStr(_description, new RectangleF(24, 90, 392, 48), 10.2f, false, Theme.TextMuted, noWrap: false);
+            DrawInputWell(_well, _input.Focused);
+            DrawButton("prompt-save", new RectangleF(Width - 24 - 104, 194, 104, 32), "Save", true, Accept, "Save");
+            DrawButton("prompt-cancel", new RectangleF(Width - 24 - 104 - 8 - 88, 194, 88, 32), "Cancel", false, OnCancelAction, "Cancel");
+        }
+
+        protected override void OnPrimaryAction() => Accept();
+
+        private void Accept()
+        {
+            _result = _input.Text ?? "";
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        public static string Ask(GlobalAppState state, string title, string description, string initial)
+        {
+            using var form = new TextPromptForm(state, title, description, initial, secret: false);
             return form.ShowDialog() == DialogResult.OK ? form._result : null;
         }
 
-        public static string AskSecret(string title, string description, string initial = "")
+        public static string AskSecret(GlobalAppState state, string title, string description, string initial = "")
         {
-            using var form = new TextPromptForm(title, description, initial, secret: true);
+            using var form = new TextPromptForm(state, title, description, initial, secret: true);
             return form.ShowDialog() == DialogResult.OK ? form._result : null;
         }
     }
