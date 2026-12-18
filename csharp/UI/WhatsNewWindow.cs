@@ -33,12 +33,9 @@ namespace OpenPixel.UI
         internal string FocusedHitId => _focusId;
 
         public static readonly string DefaultReleaseNotes =
-            "Auto Verification Code (OTP) Popup: Android companion automatically detects SMS and all-email verification codes and displays an expanded notch popup with a one-click Copy button.\n" +
-            "Native Volume & Brightness OSD Replacement: Suppresses the Windows 11 volume/brightness popup when 'Volume in the island' is enabled, with laptop brightness key support and automatic restore on exit.\n" +
-            "Windows 11 System Tray & Grouped Taskbar: Real system tray icons with tooltips and click forwarding, grouped app windows under a single taskbar button with window cycling, and smooth hover magnification.\n" +
-            "Smart Taskbar Auto-Hide & Clean Filtering: Auto-hides when tiled/snapped windows cover the screen and hides cloaked background system windows.\n" +
-            "Stability & Performance: Fixed Custom Date widget position drift on reboot, eliminated Bluetooth switch-off freeze/deadlock, and moved monitor brightness writes to a non-blocking background worker.\n" +
-            "Visual & Input Polish: Redrawn crisp Wi-Fi, volume, and battery icons, fixed Terminal/AI input caret tracking, and improved Music tab seek bar spacing.";
+            "Removed the GitHub star reminder popup, tray item, and Settings support section.\n" +
+            "Installer and app metadata now point to the Swuarez fork.\n" +
+            "Hardened glass and video self-test probes for DirectX foreground windows and Media Foundation warm-up.";
 
         public static void ShowFor(GlobalAppState state, string notesOverride = null)
         {
