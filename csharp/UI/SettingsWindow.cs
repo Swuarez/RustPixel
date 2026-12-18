@@ -2643,13 +2643,18 @@ namespace RustPixel.UI
                     {
                         _versionAnchorRect = RectangleF.Empty;
                         Section($"RUSTPIXEL {AutoUpdater.CurrentVersion}", paneX, ref py, contentTheme);
-                        float aboutH = CardHeight(26.0f, 56.0f, 42.0f);
+                        float aboutH = CardHeight(26.0f, 56.0f, 42.0f, 40.0f);
                         Card(py, aboutH, paneX, paneW, cardBg, hairline);
                         float cy = py + 16.0f;
                         _renderer.DrawTextStr("RustPixel for Windows 10 & 11", new RectangleF(paneX + 16, cy, paneW - 32, 24), 13.0f, true, contentTheme.TextPrimary);
                         cy += 26.0f;
                         _renderer.DrawTextStr("Zero accounts, zero telemetry, zero ads. Inter typeface by Rasmus Andersson (OFL).\nAndroid companion: RustPixel Deck.", new RectangleF(paneX + 16, cy, paneW - 32, 44), 10.5f, false, contentTheme.TextMuted, noWrap: false);
                         cy += 56.0f;
+                        _renderer.DrawTextStr("Based on OpenPixel / OpenPixel Deck, originally created by justnightt.",
+                            new RectangleF(paneX + 16, cy, paneW - 32, 18), 9.4f, false, contentTheme.TextFaint, noWrap: false);
+                        _renderer.DrawTextStr("https://github.com/JustNightt/OpenPixel",
+                            new RectangleF(paneX + 16, cy + 17, paneW - 32, 18), 9.4f, false, contentTheme.TextFaint, noWrap: false);
+                        cy += 40.0f;
                         AccentButton("Save diagnostic report", paneX + 16, cy, 200, contentTheme, () =>
                         {
                             WindowsSystemHooks.SaveDiagnosticReportToDesktop(_state);

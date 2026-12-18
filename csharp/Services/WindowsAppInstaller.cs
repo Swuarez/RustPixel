@@ -190,6 +190,7 @@ namespace RustPixel.Services
                 if (!copied || !File.Exists(dstExe)) return false;
 
                 CleanupLegacyLooseDlls(dstDir);
+                CleanupLegacyOpenPixelInstall();
 
                 // Register Start Menu, Settings -> Apps -> Installed Apps, and Auto-Startup pointing to installed copy
                 CreateShortcut(StartMenuShortcutPath, dstExe, "", dstDir, "RustPixel Dynamic Island & Liquid Glass Widgets");
@@ -230,6 +231,32 @@ namespace RustPixel.Services
             {
                 return false;
             }
+        }
+
+        private static void CleanupLegacyOpenPixelInstall()
+        {
+            try
+            {
+                foreach (string name in new[] { "OpenPixel", "OpenPlayer" })
+                {
+                    foreach (var p in Process.GetProcessesByName(name))
+                    {
+                        try { p.Kill(); } catch { }
+                        finally { p.Dispose(); }
+                    }
+                }
+                using (var runKey = Registry.CurrentUser.OpenSubKey(RunRegPath, writable: true))
+                    runKey?.DeleteValue("OpenPixel", throwOnMissingValue: false);
+                try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenPixel", throwOnMissingSubKey: false); } catch { }
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string oldInstall = Path.Combine(localAppData, "Programs", "OpenPixel");
+                if (Directory.Exists(oldInstall)) Directory.Delete(oldInstall, recursive: true);
+                string oldStartDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "OpenPixel");
+                if (Directory.Exists(oldStartDir)) Directory.Delete(oldStartDir, recursive: true);
+                string oldLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "OpenPixel.lnk");
+                if (File.Exists(oldLnk)) File.Delete(oldLnk);
+            }
+            catch { }
         }
 
         private static void CleanupLegacyLooseDlls(string dir)
@@ -298,6 +325,8 @@ namespace RustPixel.Services
                         CleanupLegacyLooseDlls(dstDir);
                     }
                 }
+
+                CleanupLegacyOpenPixelInstall();
 
                 // Register shortcuts pointing to the installed copy
                 CreateShortcut(StartMenuShortcutPath, dstExe, "", dstDir, "RustPixel Dynamic Island & Liquid Glass Widgets");
@@ -371,16 +400,18 @@ namespace RustPixel.Services
                 finally { p.Dispose(); }
             }
 
-            // 2. Remove Startup registry entry
+            // 2. Remove Startup registry entries (current and legacy)
             try
             {
                 using var runKey = Registry.CurrentUser.OpenSubKey(RunRegPath, writable: true);
                 runKey?.DeleteValue("RustPixel", throwOnMissingValue: false);
+                runKey?.DeleteValue("OpenPixel", throwOnMissingValue: false);
             }
             catch { }
 
-            // 3. Remove Windows Installed Apps / Uninstall registry entry
+            // 3. Remove Windows Installed Apps / Uninstall registry entries (current and legacy)
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallRegPath, throwOnMissingSubKey: false); } catch { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenPixel", throwOnMissingSubKey: false); } catch { }
             ShellIntegration.RemoveConverterVerb();
 
             // 4. Remove Start Menu shortcuts
@@ -390,10 +421,14 @@ namespace RustPixel.Services
             // 5. Optional: remove saved user data (settings, clipboard, paired devices)
             if (deleteUserData)
             {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 string[] dataDirs =
                 {
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPixel"),
-                    Path.Combine(currentDir, "RustPixelData")
+                    Path.Combine(localAppData, "RustPixel"),
+                    Path.Combine(currentDir, "RustPixelData"),
+                    // Pre-rebrand folders, removed too when the user opts into deleting data.
+                    Path.Combine(localAppData, "OpenPixel"),
+                    Path.Combine(currentDir, "OpenPixelData")
                 };
                 foreach (string d in dataDirs)
                 {

@@ -258,6 +258,7 @@ namespace RustPixel.Core
             ["You're the only one here."] = "Вы здесь один.",
             ["Your phone, as a deck for this PC"] = "Ваш телефон как пульт для этого ПК",
             ["Zero accounts, zero telemetry, zero ads. Inter typeface by Rasmus Andersson (OFL).\\nAndroid companion: RustPixel Deck."] = "Никаких аккаунтов, телеметрии и рекламы. Шрифт Inter от Расмуса Андерссона (OFL).\\nПриложение для Android: RustPixel Deck.",
+            ["Based on OpenPixel / OpenPixel Deck, originally created by justnightt."] = "Основано на OpenPixel / OpenPixel Deck, автор оригинала — justnightt.",
             ["iOS App"] = "Приложение для iOS",
             ["← Back"] = "← Назад",
             ["↑ UP"] = "↑ ВВЕРХ",

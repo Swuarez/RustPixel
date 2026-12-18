@@ -1204,6 +1204,57 @@ namespace RustPixel
 
             RunUpdateSafetyChecks(Emit, Check);
 
+            // Data migration: legacy OpenPixel settings move once, copy fallback
+            // works when the destination already exists, and a failed migration
+            // leaves the legacy folder untouched.
+            {
+                string root = Path.Combine(Path.GetTempPath(), "rustpixel-migrate-test-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    string oldDir = Path.Combine(root, "OpenPixel");
+                    string newDir = Path.Combine(root, "RustPixel");
+                    Directory.CreateDirectory(oldDir);
+                    File.WriteAllText(Path.Combine(oldDir, "settings.json"), "{\"probe\":1}");
+                    File.WriteAllText(Path.Combine(oldDir, "clipboard_pins.json"), "[]");
+                    bool moved = ConfigManager.MigrateLegacyDirectory(oldDir, newDir);
+                    bool movedOk = moved &&
+                        !Directory.Exists(oldDir) &&
+                        File.ReadAllText(Path.Combine(newDir, "settings.json")) == "{\"probe\":1}" &&
+                        File.Exists(Path.Combine(newDir, "clipboard_pins.json"));
+                    bool secondNoop = !ConfigManager.MigrateLegacyDirectory(oldDir, newDir) &&
+                        File.Exists(Path.Combine(newDir, "settings.json"));
+
+                    string blockedOld = Path.Combine(root, "LegacyBlocked");
+                    Directory.CreateDirectory(blockedOld);
+                    File.WriteAllText(Path.Combine(blockedOld, "settings.json"), "{\"probe\":2}");
+                    File.WriteAllText(Path.Combine(root, "blocker"), "not a directory");
+                    bool failedGracefully = !ConfigManager.MigrateLegacyDirectory(blockedOld, Path.Combine(root, "blocker", "RustPixel")) &&
+                        File.Exists(Path.Combine(blockedOld, "settings.json"));
+
+                    string copyOld = Path.Combine(root, "LegacyCopy");
+                    string copyNew = Path.Combine(root, "FreshCopy");
+                    Directory.CreateDirectory(copyOld);
+                    Directory.CreateDirectory(copyNew);
+                    File.WriteAllText(Path.Combine(copyOld, "settings.json"), "{\"probe\":3}");
+                    File.WriteAllText(Path.Combine(copyOld, "reminders.json"), "[]");
+                    bool copied = ConfigManager.MigrateLegacyDirectory(copyOld, copyNew) &&
+                        File.Exists(Path.Combine(copyOld, "settings.json")) &&
+                        File.ReadAllText(Path.Combine(copyNew, "settings.json")) == "{\"probe\":3}" &&
+                        File.Exists(Path.Combine(copyNew, "reminders.json"));
+
+                    Check("Data migration: legacy settings move, copy fallback works, and failures leave the old folder",
+                        movedOk && secondNoop && failedGracefully && copied);
+                }
+                catch (Exception ex)
+                {
+                    Check("Data migration: legacy settings move, copy fallback works, and failures leave the old folder (" + ex.GetType().Name + ")", false);
+                }
+                finally
+                {
+                    try { Directory.Delete(root, recursive: true); } catch { }
+                }
+            }
+
             bool newer = AutoUpdater.IsNewerVersion("v0.5.152", "0.5.151") &&
                          AutoUpdater.IsNewerVersion("0.6.0", "v0.5.151") &&
                          !AutoUpdater.IsNewerVersion("v0.5.151", "0.5.151") &&

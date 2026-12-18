@@ -300,6 +300,8 @@ namespace RustPixel.Services
         // The QR in the "Send to your phone" card has to install RustPixel on the
         // phone, so it carries the published Android build instead of a custom
         // scheme (a camera app cannot open openpixel-deck://) or the shelf page.
+        // Kept on the upstream JustNightt/OpenPixel release until the first
+        // approved RustPixel release ships an APK, then switch to Swuarez/RustPixel.
         public const string AndroidAppDownloadUrl =
             "https://github.com/JustNightt/OpenPixel/releases/latest/download/main.apk";
 

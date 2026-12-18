@@ -754,6 +754,7 @@ namespace RustPixel.Core
                 if (!string.IsNullOrEmpty(localAppData))
                 {
                     string dir = Path.Combine(localAppData, "RustPixel");
+                    MigrateLegacyDirectory(Path.Combine(localAppData, "OpenPixel"), dir);
                     Directory.CreateDirectory(dir);
                     string probe = Path.Combine(dir, ".write_probe");
                     File.WriteAllText(probe, "ok");
@@ -764,8 +765,70 @@ namespace RustPixel.Core
             catch { }
 
             string fallback = Path.Combine(AppContext.BaseDirectory, "RustPixelData");
+            MigrateLegacyDirectory(Path.Combine(AppContext.BaseDirectory, "OpenPixelData"), fallback);
             Directory.CreateDirectory(fallback);
             return fallback;
+        }
+
+        /// <summary>
+        /// One-time upgrade from the legacy OpenPixel data folder. Moves the
+        /// folder atomically when the destination does not exist; otherwise
+        /// copies the user data (settings, pins, reminders, clipboard images,
+        /// pairing certificate) and leaves the legacy folder in place. Never throws.
+        /// </summary>
+        internal static bool MigrateLegacyDirectory(string oldDir, string newDir)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(oldDir) || string.IsNullOrWhiteSpace(newDir)) return false;
+                string oldFull = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string newFull = Path.GetFullPath(newDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.Equals(oldFull, newFull, StringComparison.OrdinalIgnoreCase)) return false;
+                if (!Directory.Exists(oldFull)) return false;
+                if (File.Exists(Path.Combine(newFull, "settings.json"))) return false;
+                if (Directory.GetFileSystemEntries(oldFull).Length == 0) return false;
+
+                if (!Directory.Exists(newFull))
+                {
+                    string parent = Path.GetDirectoryName(newFull);
+                    if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                    try
+                    {
+                        Directory.Move(oldFull, newFull);
+                        return true;
+                    }
+                    catch { }
+                }
+
+                // Copy fallback: destination already exists or the move was blocked.
+                Directory.CreateDirectory(newFull);
+                bool copied = false;
+                foreach (string file in new[] { "settings.json", "clipboard_pins.json", "reminders.json", "openpixel_deck.pfx", "ai_usage_cache.json" })
+                {
+                    string src = Path.Combine(oldFull, file);
+                    string dst = Path.Combine(newFull, file);
+                    if (!File.Exists(src)) continue;
+                    try { File.Copy(src, dst, overwrite: true); copied = true; } catch { }
+                }
+                foreach (string sub in new[] { "clipboard_images", "favicons" })
+                {
+                    string src = Path.Combine(oldFull, sub);
+                    string dst = Path.Combine(newFull, sub);
+                    if (!Directory.Exists(src)) continue;
+                    try { CopyDirectoryContents(src, dst); copied = true; } catch { }
+                }
+                return copied;
+            }
+            catch { return false; }
+        }
+
+        private static void CopyDirectoryContents(string srcDir, string dstDir)
+        {
+            Directory.CreateDirectory(dstDir);
+            foreach (string file in Directory.GetFiles(srcDir))
+                File.Copy(file, Path.Combine(dstDir, Path.GetFileName(file)), overwrite: true);
+            foreach (string dir in Directory.GetDirectories(srcDir))
+                CopyDirectoryContents(dir, Path.Combine(dstDir, Path.GetFileName(dir)));
         }
 
         public static string GetConfigFilePath() => Path.Combine(GetAppDataDirectory(), "settings.json");
@@ -805,6 +868,8 @@ namespace RustPixel.Core
                 using Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(
                     @"Software\Microsoft\Windows\CurrentVersion\Run");
                 if (key == null) return;
+                // Drop the pre-rebrand startup value so only RustPixel stays.
+                key.DeleteValue("OpenPixel", false);
                 if (enabled)
                 {
                     string exe = Environment.ProcessPath;

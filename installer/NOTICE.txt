@@ -1,0 +1,9 @@
+RustPixel
+
+Based on OpenPixel / OpenPixel Deck, originally created by justnightt
+(https://github.com/JustNightt/OpenPixel).
+
+RustPixel is an independent continuation of OpenPixel and retains the original
+project's license and attribution.
+
+Project home: https://github.com/Swuarez/RustPixel
