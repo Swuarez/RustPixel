@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.openpixel.deck"
+    package="com.rustpixel.deck"
     android:versionCode="654"
     android:versionName="0.5.154">
 
@@ -24,7 +24,7 @@
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@style/Theme.OpenPixelDeck"
+        android:theme="@style/Theme.RustPixelDeck"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
 
@@ -49,7 +49,7 @@
             android:name=".ui.SecondScreenActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
-            android:theme="@style/Theme.OpenPixelDeck" />
+            android:theme="@style/Theme.RustPixelDeck" />
 
         <service
             android:name=".service.DeckMediaNotificationService"
@@ -58,7 +58,7 @@
 
         <service
             android:name=".service.OtpNotificationListenerService"
-            android:label="OpenPixel Verification Code Relay"
+            android:label="RustPixel Verification Code Relay"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -79,7 +79,7 @@
             android:name=".update.ApkInstallReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.openpixel.deck.ACTION_INSTALL_UPDATE" />
+                <action android:name="com.rustpixel.deck.ACTION_INSTALL_UPDATE" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>

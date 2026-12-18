@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.OpenPixelDeck" parent="android:Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.RustPixelDeck" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/np_bg</item>
         <item name="android:statusBarColor">@color/np_bg</item>
         <item name="android:navigationBarColor">@color/np_bg</item>

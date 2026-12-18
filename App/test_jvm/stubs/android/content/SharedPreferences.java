@@ -39,5 +39,10 @@ public class SharedPreferences {
                 data.putAll(puts);
             }
         }
+
+        public boolean commit() {
+            apply();
+            return true;
+        }
     }
 }

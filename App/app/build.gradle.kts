@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "com.openpixel.deck"
+    namespace = "com.rustpixel.deck"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.openpixel.deck"
+        applicationId = "com.rustpixel.deck"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

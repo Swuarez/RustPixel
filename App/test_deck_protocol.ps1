@@ -3,12 +3,16 @@ $ErrorActionPreference = "Stop"
 $AppRoot = $PSScriptRoot
 $RepoRoot = Split-Path -Parent $AppRoot
 $JavaBin = "C:\Program Files\Android\Android Studio\jbr\bin"
+if (-not (Test-Path (Join-Path $JavaBin "javac.exe"))) {
+    $JavacCmd = Get-Command javac.exe -ErrorAction SilentlyContinue
+    if ($JavacCmd) { $JavaBin = Split-Path -Parent $JavacCmd.Source }
+}
 $Javac = Join-Path $JavaBin "javac.exe"
 $Java = Join-Path $JavaBin "java.exe"
 
-if (-not (Test-Path $Javac)) { throw "JBR javac not found at $Javac" }
+if (-not (Test-Path $Javac)) { throw "javac not found in Android Studio JBR or PATH ($Javac)" }
 
-$TempDir = Join-Path $env:TEMP ("OpenPixel_M6_Test_" + [Guid]::NewGuid().ToString("N"))
+$TempDir = Join-Path $env:TEMP ("RustPixel_M6_Test_" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
 
 try {
@@ -20,11 +24,11 @@ try {
     New-Item -ItemType Directory -Force -Path $JavaOut | Out-Null
 
     $StubFiles = @(Get-ChildItem -Path (Join-Path $AppRoot "test_jvm\stubs") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName })
-    $QrFiles = @(Get-ChildItem -Path (Join-Path $AppRoot "app\src\main\java\com\openpixel\deck\qr") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName })
+    $QrFiles = @(Get-ChildItem -Path (Join-Path $AppRoot "app\src\main\java\com\rustpixel\deck\qr") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName })
     $NetFiles = @(
-        (Join-Path $AppRoot "app\src\main\java\com\openpixel\deck\network\WakeOnLanSender.java"),
-        (Join-Path $AppRoot "app\src\main\java\com\openpixel\deck\security\SecurePairingStore.java"),
-        (Join-Path $AppRoot "app\src\main\java\com\openpixel\deck\security\PinnedDeckClient.java")
+        (Join-Path $AppRoot "app\src\main\java\com\rustpixel\deck\network\WakeOnLanSender.java"),
+        (Join-Path $AppRoot "app\src\main\java\com\rustpixel\deck\security\SecurePairingStore.java"),
+        (Join-Path $AppRoot "app\src\main\java\com\rustpixel\deck\security\PinnedDeckClient.java")
     )
     $TestFiles = @(Get-ChildItem -Path (Join-Path $AppRoot "test_jvm\src") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName })
 
@@ -32,20 +36,20 @@ try {
     & $Javac --release 11 -d $JavaOut @AllJava
     if ($LASTEXITCODE -ne 0) { throw "Java test compilation failed" }
 
-    & $Java -cp $JavaOut com.openpixel.deck.test.DeckJvmTestRunner $TempDir
+    & $Java -cp $JavaOut com.rustpixel.deck.test.DeckJvmTestRunner $TempDir
     if ($LASTEXITCODE -ne 0) { throw "DeckJvmTestRunner failed" }
 
     # ========================================================================
     # 2. .NET 10 Live LocalNetworkServers Protocol Harness
     # ========================================================================
     Write-Host "=== [2/2] Compiling and running .NET 10 PC Deck Protocol Harness ==="
-    $OpenPixelOutDir = Join-Path $RepoRoot "bin\Release\net10.0-windows10.0.19041.0"
-    $OpenPixelDll = Join-Path $OpenPixelOutDir "OpenPixel.dll"
-    if (-not (Test-Path $OpenPixelDll)) {
-        $OpenPixelDll = Join-Path $RepoRoot "OpenPixel.dll"
+    $RustPixelOutDir = Join-Path $RepoRoot "bin\Release\net10.0-windows10.0.19041.0"
+    $RustPixelDll = Join-Path $RustPixelOutDir "RustPixel.dll"
+    if (-not (Test-Path $RustPixelDll)) {
+        $RustPixelDll = Join-Path $RepoRoot "RustPixel.dll"
     }
-    if (-not (Test-Path $OpenPixelDll)) {
-        throw "OpenPixel.dll not found. Run dotnet build OpenPixel.csproj -c Release first."
+    if (-not (Test-Path $RustPixelDll)) {
+        throw "RustPixel.dll not found. Run dotnet build RustPixel.csproj -c Release first."
     }
 
     $HarnessDir = Join-Path $TempDir "PcDeckHarness"
@@ -61,8 +65,8 @@ try {
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="OpenPixel">
-      <HintPath>$OpenPixelDll</HintPath>
+    <Reference Include="RustPixel">
+      <HintPath>$RustPixelDll</HintPath>
     </Reference>
   </ItemGroup>
 </Project>
@@ -81,9 +85,9 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
 internal static class Program
 {
@@ -110,25 +114,28 @@ internal static class Program
             state.Settings.LoopbackApiEnabled = false;
             LocalNetworkServers.SkipInteractiveAllowPromptForTest = false;
 
-            // 1. Live Windows NetworkListManager profile check
-            bool nlmExpectedPrivate = false;
+            // 1. Live RFC1918 private LAN detection check
+            bool rfc1918Expected = false;
             try
             {
-                Type nlmType = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"));
-                dynamic nlm = Activator.CreateInstance(nlmType);
-                bool hasPriv = false, hasPub = false;
-                foreach (dynamic net in nlm.GetNetworks(1))
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    int cat = Convert.ToInt32(net.GetCategory());
-                    if (cat == 0) hasPub = true;
-                    else if (cat == 1 || cat == 2) hasPriv = true;
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up ||
+                        ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                        continue;
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        byte[] b = ua.Address.GetAddressBytes();
+                        if (b[0] == 10 || (b[0] == 172 && (b[1] & 0xF0) == 16) || (b[0] == 192 && b[1] == 168))
+                            rfc1918Expected = true;
+                    }
                 }
-                nlmExpectedPrivate = hasPriv && !hasPub;
             }
-            catch { nlmExpectedPrivate = false; }
+            catch { rfc1918Expected = false; }
 
             bool detected = LocalNetworkServers.DetectPrivateNetworkAndLocalIp(state);
-            Check($"DetectPrivateNetworkAndLocalIp matches live Windows NLM profile ({nlmExpectedPrivate})", detected == nlmExpectedPrivate);
+            Check($"DetectPrivateNetworkAndLocalIp matches live RFC1918 LAN presence ({rfc1918Expected})", detected == rfc1918Expected);
 
             // Force Private for local protocol/socket tests
             state.IsNetworkPrivate = false;
@@ -139,13 +146,13 @@ internal static class Program
             state.IsNetworkPrivate = true;
             state.Settings.PcDeckEnabled = true;
 
-            // 2. Pairing QR URI & length check
+            // 2. Pairing QR URL & length check
             var cert = LocalNetworkServers.EnsurePcTlsCertificate(state);
             string code = LocalNetworkServers.GenerateTwoMinutePairingCode(state);
             string qrUri = LocalNetworkServers.BuildDeckPairingQrPayload(state);
             var qrMat = QrCodeEncoder.Encode(qrUri);
-            Check("BuildDeckPairingQrPayload uses openpixel-deck:// and encodes <= Version 10",
-                qrUri.StartsWith("openpixel-deck://pair?") && Encoding.UTF8.GetByteCount(qrUri) <= 213 && qrMat.Version <= 10);
+            Check("BuildDeckPairingQrPayload returns the https iOS pairing URL and encodes <= Version 10",
+                qrUri.StartsWith("https://") && qrUri.EndsWith($":{state.Settings.PcDeckTlsPort}/ios") && Encoding.UTF8.GetByteCount(qrUri) <= 213 && qrMat.Version <= 10);
 
             // 3. UDP Discovery JSON contract
             bool udpBuilt = LocalNetworkServers.TryBuildUdpDiscoveryReply(state, "OPENPIXEL_DECK_DISCOVER", out string udpJson);
@@ -313,9 +320,9 @@ internal static class Program
     & dotnet build (Join-Path $HarnessDir "PcDeckHarness.csproj") -c Release -o $HarnessBin --nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw "PcDeckHarness build failed" }
 
-    Copy-Item -Force (Join-Path $OpenPixelOutDir "*.dll") $HarnessBin
-    if (Test-Path (Join-Path $OpenPixelOutDir "runtimes")) {
-        Copy-Item -Recurse -Force (Join-Path $OpenPixelOutDir "runtimes") (Join-Path $HarnessBin "runtimes")
+    Copy-Item -Force (Join-Path $RustPixelOutDir "*.dll") $HarnessBin
+    if (Test-Path (Join-Path $RustPixelOutDir "runtimes")) {
+        Copy-Item -Recurse -Force (Join-Path $RustPixelOutDir "runtimes") (Join-Path $HarnessBin "runtimes")
     }
 
     & (Join-Path $HarnessBin "PcDeckHarness.exe")
