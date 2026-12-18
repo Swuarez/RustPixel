@@ -184,7 +184,8 @@ namespace OpenPixel.Core
         Charging = 10,
         Wifi = 11,
         Bluetooth = 12,
-        VerificationCode = 13
+        VerificationCode = 13,
+        Update = 14
     }
 
     public sealed class ThemeSpec

@@ -151,6 +151,36 @@ namespace OpenPixel
                 state.OpenSpring.Snap(0.0f);
                 Check("Crash-Proof Liquid Glass & All 11 Themes: Stress-tested slider 0..40px across all 10 tabs cleanly",
                       stressOk && fallbackOk);
+
+                // The "Update available" notice must render its Update button and
+                // register a hit region that runs the updater's install path.
+                bool updateToastOk = false;
+                state.IslandOpen = false;
+                state.OpenSpring.Snap(0.0f);
+                state.SlimIdleSpring.Snap(0.0f);
+                state.ToastSpring.Snap(100.0f);
+                state.ToastPopupType = TopPopupType.Update;
+                state.ToastUpdateTag = "v9.9.9";
+                state.ToastTitle = "Update available";
+                state.ToastSubtitle = "v9.9.9 ready to install";
+                state.ToastIsReminder = false;
+                state.ToastActive = true;
+                state.ToastExpireMs = ConfigManager.GetTickMs() + 60000;
+                IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out _, out _, out float toastW, out float toastH, out _);
+                state.PillWidthSpring.Snap(toastW);
+                state.PillHeightSpring.Snap(toastH);
+                if (renderer.BeginLayeredFrame(520, 290, 1.0f))
+                {
+                    IslandTabsRenderer.RenderIslandFrame(renderer, state, new Rectangle(100, 0, 520, 290), 520, 290, 1.0f, null, null);
+                    updateToastOk = renderer.FindRegion("toast-update") != null;
+                    renderer.EndLayeredFrame(IntPtr.Zero, new Point(100, 0), 255);
+                }
+                state.ToastActive = false;
+                state.ToastPopupType = TopPopupType.None;
+                state.ToastUpdateTag = "";
+                state.ToastExpireMs = 0;
+                state.ToastSpring.Snap(0.0f);
+                Check("Update notice: the island toast shows an Update button wired to the updater", updateToastOk);
             }
 
             // 2. CRITICAL REQUIREMENT #2: DISABLEABLE GAME OVERLAY & AIMING CURSOR GUARD
@@ -1140,6 +1170,14 @@ namespace OpenPixel
                 bool verified = UpdateVerification.VerifyFile(Path.Combine(Path.GetTempPath(), "openpixel-selftest-update-missing.bin"),
                                                               firstSize, first, out _) == false;
                 Check("Update safety: a missing update file never passes digest verification", verified);
+
+                bool notify = AutoUpdater.ShouldNotifyUpdate("v0.6.0", "0.5.153", "") &&
+                              AutoUpdater.ShouldNotifyUpdate("0.6.0", "0.5.153", "v0.5.9") &&
+                              !AutoUpdater.ShouldNotifyUpdate("v0.5.153", "0.5.153", "") &&
+                              !AutoUpdater.ShouldNotifyUpdate("v0.5.152", "0.5.153", "") &&
+                              !AutoUpdater.ShouldNotifyUpdate("v0.6.0", "0.5.153", "v0.6.0") &&
+                              !AutoUpdater.ShouldNotifyUpdate("", "0.5.153", "");
+                Check("Update safety: only a new, unannounced release raises the update notice", notify);
             }
         }
 

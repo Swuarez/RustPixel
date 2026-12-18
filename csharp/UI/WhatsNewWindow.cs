@@ -33,8 +33,8 @@ namespace OpenPixel.UI
         internal string FocusedHitId => _focusId;
 
         public static readonly string DefaultReleaseNotes =
-            "Fixed GitHub and Discord dialogs freezing when opened from the island.\n" +
-            "Stopped pointer handlers from reposting repaint frames inside modal dialog loops.";
+            "Added an in-island update notice with a one-click Update button whenever a newer GitHub release is out.\n" +
+            "Checks for releases on launch and every 30 minutes; Settings > About still shows install and rollback.";
 
         public static void ShowFor(GlobalAppState state, string notesOverride = null)
         {

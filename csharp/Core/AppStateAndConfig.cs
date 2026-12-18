@@ -634,6 +634,7 @@ namespace OpenPixel.Core
         public string ToastSubtitle = "";
         public string ToastOtpCode = "";
         public bool ToastOtpCopied = false;
+        public string ToastUpdateTag = "";
         public Bitmap ToastPreviewImage = null;
 
         public void SetToastPreviewImage(Bitmap next)

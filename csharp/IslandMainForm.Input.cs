@@ -768,6 +768,19 @@ namespace OpenPixel
             }
             if (!_state.IslandOpen && !_state.ToastIsReminder)
             {
+                // The update toast's Update button is clickable while the island is resting.
+                HitRegion updateHit = _state.ToastActive && _state.ToastPopupType == TopPopupType.Update
+                    ? _renderer.FindRegion("toast-update")
+                    : null;
+                if (updateHit?.OnClick != null && updateHit.Rect.Contains(e.X / K, e.Y / K))
+                {
+                    try { updateHit.OnClick(); } catch { }
+                    ++PerfClickHits;
+                    WindowsSystemHooks.SyncSystemTogglesIfChanged(_state);
+                    StartAnimTimer();
+                    StepSpringsAndRender();
+                    return;
+                }
                 ++PerfClickOpens;
                 OpenIslandNow();
             }

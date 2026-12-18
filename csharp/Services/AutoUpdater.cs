@@ -61,6 +61,8 @@ namespace OpenPixel.Services
         private static volatile string _lastError = "";
         private static volatile string _latestTag = "";
         private static volatile bool _wakeRequested = false;
+        private static volatile string _notifiedUpdateTag = "";
+        private static Action _notifyUiWake;
         private static readonly object ReleasesLock = new();
         private static readonly List<ReleaseInfo> _releases = new();
 
@@ -395,6 +397,7 @@ namespace OpenPixel.Services
         public static void StartBackgroundLoop(GlobalAppState state, Action notifyUiWake, Action requestGracefulExit)
         {
             RequestExit = requestGracefulExit;
+            _notifyUiWake = notifyUiWake;
             SyncVersionHistory(state);
 
             Task.Run(async () =>
@@ -402,23 +405,72 @@ namespace OpenPixel.Services
                 try { await Task.Delay(TimeSpan.FromSeconds(8)).ConfigureAwait(false); } catch { return; }
                 while (true)
                 {
+                    bool noticePending = false;
                     try
                     {
                         await RefreshReleasesAsync(force: false).ConfigureAwait(false);
                         string latest = LatestTag;
                         bool autoApply = state != null && state.Settings != null && state.Settings.AutoUpdateEnabled;
-                        if (autoApply && !string.IsNullOrEmpty(latest) &&
-                            IsNewerVersion(latest, CurrentVersion) && !RecentlyAttemptedSameTag(latest))
+                        bool newer = !string.IsNullOrEmpty(latest) && IsNewerVersion(latest, CurrentVersion);
+                        if (autoApply && newer && !RecentlyAttemptedSameTag(latest))
                         {
                             RecordUpdateAttempt(latest);
                             await InstallVersionAsync(latest, state).ConfigureAwait(false);
                         }
+                        else if (newer)
+                        {
+                            noticePending = !NotifyUpdateAvailable(latest, state);
+                        }
                     }
                     catch { }
 
-                    if (!await DelayOrWake(TimeSpan.FromMinutes(30)).ConfigureAwait(false)) return;
+                    TimeSpan wait = noticePending ? TimeSpan.FromSeconds(20) : TimeSpan.FromMinutes(30);
+                    if (!await DelayOrWake(wait).ConfigureAwait(false)) return;
                 }
             });
+        }
+
+        /// <summary>
+        /// True when the running build should tell the user about this release:
+        /// newer than what is installed and not yet announced in this session.
+        /// </summary>
+        internal static bool ShouldNotifyUpdate(string latestTag, string runningVersion, string announcedTag)
+            => !string.IsNullOrWhiteSpace(latestTag) &&
+               IsNewerVersion(latestTag, runningVersion) &&
+               !string.Equals(latestTag.Trim(), (announcedTag ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Shows the island's "Update available" toast once per release per session.
+        /// Its Update button hands the tag to InstallVersionAsync. Returns false when
+        /// the island must stay clear for now (open or showing a reminder) so the
+        /// caller retries shortly instead of waiting a full cycle.
+        /// </summary>
+        private static bool NotifyUpdateAvailable(string tag, GlobalAppState state)
+        {
+            try
+            {
+                if (state?.Settings == null || _notifyUiWake == null) return true;
+                lock (state.SyncRoot)
+                {
+                    if (!ShouldNotifyUpdate(tag, CurrentVersion, _notifiedUpdateTag)) return true;
+                    if (state.IslandOpen || (state.ToastActive && state.ToastIsReminder)) return false;
+                    _notifiedUpdateTag = tag;
+                    long now = ConfigManager.GetTickMs();
+                    state.ToastPopupType = TopPopupType.Update;
+                    state.ToastUpdateTag = tag;
+                    state.ToastTitle = "Update available";
+                    state.ToastSubtitle = $"{tag} ready to install";
+                    state.ToastAccent = Color.FromArgb(255, 78, 179, 255);
+                    state.ToastProgress01 = 0.0f;
+                    state.ToastIsReminder = false;
+                    state.ToastStartMs = now;
+                    state.ToastExpireMs = now + 20000;
+                    state.ToastActive = true;
+                }
+                _notifyUiWake();
+                return true;
+            }
+            catch { return true; }
         }
 
         /// <summary>Wakes the background loop so a check runs soon.</summary>

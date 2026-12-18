@@ -682,6 +682,53 @@ namespace OpenPixel.UI
                         r.DrawTextStr(state.ToastTitle, new RectangleF(left + 110, top, width - 124, height), 12.0f, true, col, hAlign: StringAlignment.Far);
                         return;
                     }
+                    if (state.ToastPopupType == TopPopupType.Update)
+                    {
+                        // Update published on GitHub: shows once per release with a
+                        // one-click Update button that runs the normal verified install.
+                        float toastAlpha = Math.Clamp(state.ToastSpring.Value / 100.0f, 0.0f, 1.0f);
+                        float prevOp = r.Opacity;
+                        r.Opacity = prevOp * toastAlpha;
+                        Color acc = Color.FromArgb(255, 78, 179, 255);
+
+                        float baseTile = Math.Clamp(height - 10.0f, 20.0f, 32.0f);
+                        float tileCx = left + 10.0f + baseTile * 0.5f;
+                        var tileRect = new RectangleF(tileCx - baseTile * 0.5f, cy - baseTile * 0.5f, baseTile, baseTile);
+                        r.FillRoundedRect(tileRect, Math.Max(5.0f, baseTile * 0.30f), Color.FromArgb(58, acc.R, acc.G, acc.B));
+                        r.DrawLucideIcon("download", tileCx, cy, Math.Clamp(baseTile * 0.52f, 11.0f, 16.0f), acc, 1.8f);
+
+                        float btnW = MeasureButtonWidth(r, state, "Update", 10.2f, true, 18.0f, 56.0f, 82.0f);
+                        float btnH = Math.Clamp(height - 12.0f, 22.0f, 28.0f);
+                        var updateBtn = new RectangleF(left + width - btnW - 10.0f, cy - btnH * 0.5f, btnW, btnH);
+                        r.FillRoundedRect(updateBtn, btnH * 0.5f, acc);
+                        r.DrawTextStr("Update", updateBtn, 10.2f, true, Color.FromArgb(255, 12, 12, 14), hAlign: StringAlignment.Center);
+
+                        float textX = left + 16.0f + baseTile;
+                        float textW = Math.Max(40.0f, updateBtn.X - textX - 8.0f);
+                        float titleH = Math.Min(16.0f, height * 0.44f);
+                        float subH = Math.Min(14.0f, height * 0.36f);
+                        float blockTop = top + Math.Max(2.0f, (height - (titleH + subH)) * 0.5f);
+                        r.DrawTextStr(state.ToastTitle, new RectangleF(textX, blockTop, textW, titleH),
+                            height < 36.0f ? 10.2f : 11.2f, true, theme.TextPrimary);
+                        r.DrawTextStr(state.ToastSubtitle, new RectangleF(textX, blockTop + titleH - 1.0f, textW, subH),
+                            height < 36.0f ? 8.6f : 9.2f, false, theme.TextMuted);
+
+                        string tag = state.ToastUpdateTag;
+                        r.AddHitRegion("toast-update", updateBtn, () =>
+                        {
+                            if (string.IsNullOrWhiteSpace(tag)) return;
+                            lock (state.SyncRoot)
+                            {
+                                state.ToastActive = false;
+                                state.ToastPopupType = TopPopupType.None;
+                                state.ToastUpdateTag = "";
+                            }
+                            WindowsSystemHooks.RequestUiWake();
+                            _ = AutoUpdater.InstallVersionAsync(tag, state);
+                        }, accessibleName: "Update OpenPixel", accessibleRole: AccessibleRole.PushButton);
+                        r.Opacity = prevOp;
+                        return;
+                    }
                     if (state.ToastIsReminder)
                     {
                         r.FillCircle(left + 16, cy, 4.5f, state.ToastAccent);

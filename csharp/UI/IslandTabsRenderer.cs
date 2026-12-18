@@ -199,7 +199,9 @@ namespace OpenPixel.UI
                     : $"{state.ToastTitle} \u00B7 {state.ToastSubtitle}";
                 float extraLeftRight = state.ToastPopupType == TopPopupType.VerificationCode
                     ? 142.0f
-                    : (state.ToastPreviewImage != null ? 72.0f : 52.0f);
+                    : (state.ToastPopupType == TopPopupType.Update
+                        ? 104.0f
+                        : (state.ToastPreviewImage != null ? 72.0f : 52.0f));
                 float estTextW = fullMsg.Length * 7.2f * Math.Clamp(s.TextScale, 0.85f, 1.4f);
                 float neededToastW = estTextW + extraLeftRight;
                 if (neededToastW > targetPillW)
