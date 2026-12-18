@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenPixel.Core
+namespace RustPixel.Core
 {
     // Configs text. Kept in its own table so the generated translation files are
     // untouched; T() reads it right after the main table.
@@ -50,7 +50,7 @@ namespace OpenPixel.Core
 
             Add("This text is not a config.", "Это не конфиг.", "Esto no es un config.",
                 "Ce n'est pas une config.", "Das ist keine Config.");
-            Add("This config is from a newer OpenPixel.", "Конфиг от новой версии.", "Config de una versión más nueva.",
+            Add("This config is from a newer RustPixel.", "Конфиг от новой версии.", "Config de una versión más nueva.",
                 "Config d'une version plus récente.", "Config aus einer neueren Version.");
             Add("This config has no settings.", "В конфиге нет настроек.", "El config no tiene ajustes.",
                 "La config est vide.", "Die Config hat keine Werte.");

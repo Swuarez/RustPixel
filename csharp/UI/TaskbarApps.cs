@@ -6,11 +6,11 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // One dock entry: a pinned shortcut, a running window, or both.
     public sealed class TaskbarApp

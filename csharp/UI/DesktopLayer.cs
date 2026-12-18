@@ -2,11 +2,11 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Collections.Generic;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // Desktop layer host.

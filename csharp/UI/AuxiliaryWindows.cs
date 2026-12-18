@@ -10,13 +10,13 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 using SkiaSharp;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // Auxiliary window manager.
@@ -465,15 +465,15 @@ namespace OpenPixel.UI
                 }
                 StopLiveVideoWallpaper();
 
-                // Launch Live Video Wallpaper as a completely separate "OpenPlayer" process in Task Manager
-                // ("OpenPlayer.exe --wallpaper <parentPid> <path>") hosting ALL active monitors cleanly!
+                // Launch Live Video Wallpaper as a completely separate "RustPixelPlayer" process in Task Manager
+                // ("RustPixelPlayer.exe --wallpaper <parentPid> <path>") hosting ALL active monitors cleanly!
                 try
                 {
                     string exe = Environment.ProcessPath;
                     if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
                     {
                         string exeDir = Path.GetDirectoryName(exe) ?? Environment.CurrentDirectory;
-                        string playerExe = Path.Combine(exeDir, "OpenPlayer.exe");
+                        string playerExe = Path.Combine(exeDir, "RustPixelPlayer.exe");
                         try
                         {
                             var srcInfo = new FileInfo(exe);
@@ -597,8 +597,8 @@ namespace OpenPixel.UI
 
         public static void SpawnTaskbarWatchdogProcess()
         {
-            // Spawn a detached watchdog outside OpenPixel's process tree so even if
-            // OpenPixel is killed via Task Manager ("End task" / "End process tree"),
+            // Spawn a detached watchdog outside RustPixel's process tree so even if
+            // RustPixel is killed via Task Manager ("End task" / "End process tree"),
             // the original Windows taskbar is immediately restored.
             if (_watchdogSpawned) return;
             _watchdogSpawned = true;
@@ -705,7 +705,7 @@ namespace OpenPixel.UI
         {
             _state = state;
             _monitorIndex = monitorIndex;
-            Text = "OpenPlayer";
+            Text = "RustPixelPlayer";
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             BackColor = Color.Black;
@@ -824,9 +824,9 @@ namespace OpenPixel.UI
                 string dir = Path.GetDirectoryName(path) ?? "";
                 string file = Path.GetFileName(path);
                 _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                    "openpixel.wallpaper", dir, CoreWebView2HostResourceAccessKind.Allow);
+                    "rustpixel.wallpaper", dir, CoreWebView2HostResourceAccessKind.Allow);
 
-                string url = "https://openpixel.wallpaper/" + Uri.EscapeDataString(file);
+                string url = "https://rustpixel.wallpaper/" + Uri.EscapeDataString(file);
                 var s = _state.Settings;
                 float hue = ((s.WallpaperHue % 360.0f) + 360.0f) % 360.0f;
                 float sat = Math.Clamp(s.WallpaperSaturation, 0.0f, 200.0f);
@@ -1420,7 +1420,7 @@ namespace OpenPixel.UI
         protected override bool ShowWithoutActivation => true;
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "OpenPixel taskbar",
+            new GlassFormAccessibleObject(this, "RustPixel taskbar",
                 () => _renderer.HitRegions, () => "", () => _tbScale);
 
         private int MeasureWidth(int apps, int tray)
@@ -2782,7 +2782,7 @@ namespace OpenPixel.UI
         protected override bool ShowWithoutActivation => false;
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "OpenPixel Start menu",
+            new GlassFormAccessibleObject(this, "RustPixel Start menu",
                 () => _renderer.HitRegions, () => "", () => K);
 
         protected override CreateParams CreateParams

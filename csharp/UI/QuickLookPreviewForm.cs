@@ -6,18 +6,18 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 using SkiaSharp;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // macOS Quick Look-style Instant File Preview (Spacebar on Explorer/Desktop)
     // - Extension classification, text head reading, and aspect fitting run in
-    //   native Rust (openpixel_native.dll).
+    //   native Rust (rustpixel_native.dll).
     // - Zero-copy unsafe memory blit for instant image decode + live Media
     //   Foundation video playback across mp4/mkv/mov/webm/avi/wmv/m4v/flv/ts/mpg.
     // - macOS vibrancy header with traffic-light close button, centered title,
@@ -72,7 +72,7 @@ namespace OpenPixel.UI
         public QuickLookPreviewForm(GlobalAppState state)
         {
             _state = state;
-            Text = "OpenPixel Quick Look";
+            Text = "RustPixel Quick Look";
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -321,7 +321,7 @@ namespace OpenPixel.UI
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "OpenPixel file preview",
+            new GlassFormAccessibleObject(this, "RustPixel file preview",
                 () => _renderer.HitRegions, () => _focusId, () => _uiScale, RequestKeyboardFocusFromAccessibility);
 
         private void RequestKeyboardFocusFromAccessibility(string id)

@@ -8,12 +8,12 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
-    // Floating Web Drawer (WebView2 / Edge engine) matching OpenPixel's
+    // Floating Web Drawer (WebView2 / Edge engine) matching RustPixel's
     // dark rounded vertical browser window directly below the top resting pill.
     // ========================================================================
     public sealed class WebViewWindow : Form
@@ -40,7 +40,7 @@ namespace OpenPixel.UI
         public WebViewWindow(GlobalAppState state)
         {
             _state = state;
-            Text = "OpenPixel Web";
+            Text = "RustPixel Web";
             FormBorderStyle = FormBorderStyle.None;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
@@ -230,7 +230,7 @@ namespace OpenPixel.UI
         private async Task InitAsync()
         {
             string dataFolder = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenPixel", "WebView2");
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPixel", "WebView2");
             try
             {
                 Directory.CreateDirectory(dataFolder);

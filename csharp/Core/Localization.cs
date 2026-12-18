@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace OpenPixel.Core
+namespace RustPixel.Core
 {
     /// <summary>
     /// Display-language lookup for the Windows app. English is the source language and
@@ -13,7 +13,7 @@ namespace OpenPixel.Core
     /// Every string that reaches a text renderer passes through <see cref="T"/>, which
     /// reads the live settings value. A language change therefore shows on the next
     /// repaint, with no restart. English text with no Russian entry stays English and is
-    /// written to %TEMP%\openpixel_untranslated.txt so it can be sent to the translator.
+    /// written to %TEMP%\rustpixel_untranslated.txt so it can be sent to the translator.
     /// </summary>
     internal static partial class Localization
     {
@@ -38,7 +38,7 @@ namespace OpenPixel.Core
         {
             ["Live interactive preview — click pill, play, skip, scrub, or change theme."] =
                 "Предпросмотр: нажмите капсулу, играйте.",
-            ["OpenPixel {0} Settings"] = "Настройки OpenPixel {0}",
+            ["RustPixel {0} Settings"] = "Настройки RustPixel {0}",
             // Island labels that run past their fixed tile, segment or pill.
             ["Click to mute"] = "Без звука",
             ["Check camera"] = "Камера",
@@ -261,7 +261,7 @@ namespace OpenPixel.Core
         /// <summary>Number of English strings that have a Russian translation.</summary>
         public static int RussianStringCount => Russian.Count;
 
-        public static string MissingTextLogPath => Path.Combine(Path.GetTempPath(), "openpixel_untranslated.txt");
+        public static string MissingTextLogPath => Path.Combine(Path.GetTempPath(), "rustpixel_untranslated.txt");
 
         private static string CurrentConfiguredCode
         {
@@ -383,7 +383,7 @@ namespace OpenPixel.Core
                 if (string.Equals(body, _lastWritten, StringComparison.Ordinal)) return;
                 _lastWritten = body;
                 var outText = new StringBuilder();
-                outText.Append("# OpenPixel: English text with no translation yet for ").Append(ActiveCode).Append(".\n");
+                outText.Append("# RustPixel: English text with no translation yet for ").Append(ActiveCode).Append(".\n");
                 outText.Append("# ").Append(lines.Count).Append(lines.Count == 1 ? " string.\n" : " strings.\n");
                 outText.Append(body);
                 File.WriteAllText(MissingTextLogPath, outText.ToString(), new UTF8Encoding(true));

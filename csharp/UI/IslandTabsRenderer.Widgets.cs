@@ -4,11 +4,11 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public static partial class IslandTabsRenderer
     {
@@ -301,7 +301,7 @@ namespace OpenPixel.UI
 
                 case "weather":
                 {
-                    // Exact match to OpenPixel glass Weather widget: clean Liquid Glass, huge temp + outline cloud, thin divider, Cloudy + H/L
+                    // Exact match to RustPixel glass Weather widget: clean Liquid Glass, huge temp + outline cloud, thin divider, Cloudy + H/L
                     r.DrawTextStr($"{s.WeatherTempC}\u00B0", new RectangleF(t.X + 12, t.Y + 4, 78, 34), 24.0f, true, theme.TextPrimary);
                     r.DrawLucideIcon("cloud", t.Right - 24, t.Y + 21, 19.0f, theme.TextPrimary, 1.6f);
                     r.DrawLine(t.X + 12, t.Bottom - 23, t.Right - 12, t.Bottom - 23, Color.FromArgb(32, theme.TextPrimary.R, theme.TextPrimary.G, theme.TextPrimary.B), 1.0f);
@@ -389,7 +389,7 @@ namespace OpenPixel.UI
 
                 case "clock":
                 {
-                    // Exact match to OpenPixel glass Clock widget: "2:54 PM | SAT" over "🌐 London   10:54 PM +8h"
+                    // Exact match to RustPixel glass Clock widget: "2:54 PM | SAT" over "🌐 London   10:54 PM +8h"
                     DateTime dt = DateTime.Now;
                     Color roseAccent = Color.FromArgb(255, 232, 120, 152);
                     string time = s.Use24HourClock ? dt.ToString("HH:mm") : dt.ToString("h:mm");

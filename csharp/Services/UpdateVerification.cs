@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     /// <summary>
     /// Integrity checks for downloaded updates. Pure helpers so the self-test can

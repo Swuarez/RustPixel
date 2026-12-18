@@ -8,7 +8,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Fetches and caches real website favicons (YouTube Music, YouTube, Spotify,
     // and any custom URL added by the user) on a background thread with disk caching.
@@ -21,13 +21,13 @@ namespace OpenPixel.Services
         private static HttpClient CreateClient()
         {
             var c = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-            c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 OpenPixel");
+            c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 RustPixel");
             return c;
         }
 
         private static string GetCacheDir() => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OpenPixel", "favicons");
+            "RustPixel", "favicons");
 
         private static string NormalizeKey(string url, out string fullUrl, out string host)
         {

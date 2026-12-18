@@ -6,9 +6,9 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public sealed class TrayEntry
     {
@@ -303,7 +303,7 @@ namespace OpenPixel.UI
                 _listenerThread = new Thread(RunWin11ListenerLoop)
                 {
                     IsBackground = true,
-                    Name = "OpenPixel.TrayListener"
+                    Name = "RustPixel.TrayListener"
                 };
                 _listenerThread.Start();
             }
@@ -331,7 +331,7 @@ namespace OpenPixel.UI
                 _listenerHwnd = CreateWindowExW(
                     0x00000080 /* WS_EX_TOOLWINDOW */,
                     "Shell_TrayWnd",
-                    "OpenPixelTrayProxy",
+                    "RustPixelTrayProxy",
                     0,
                     0, 0, 0, 0,
                     IntPtr.Zero, IntPtr.Zero, hInst, IntPtr.Zero);

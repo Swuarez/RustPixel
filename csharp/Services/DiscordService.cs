@@ -8,14 +8,14 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Discord's local RPC endpoint. The user supplies their own Discord
     // application (client ID + optional secret) and authorises this PC once;
     // the resulting access & refresh tokens are kept in Windows Credential Manager
-    // and OpenPixel stays permanently connected with silent auto-reconnect.
+    // and RustPixel stays permanently connected with silent auto-reconnect.
     public static class DiscordService
     {
         private static readonly object Gate = new();
@@ -523,7 +523,7 @@ namespace OpenPixel.Services
                 throw new InvalidOperationException("Discord session expired. Click Connect once to re-authorize.");
 
             _authorizing = true;
-            SetStatus(state, "Approve OpenPixel in the Discord window…");
+            SetStatus(state, "Approve RustPixel in the Discord window…");
             JsonElement auth = await RequestAsync("AUTHORIZE", new
             {
                 client_id = state.Settings.DiscordClientId,
@@ -1081,7 +1081,7 @@ namespace OpenPixel.Services
             if (e.Contains("closed the connection", StringComparison.OrdinalIgnoreCase))
                 return "Discord closed the link. Open Discord, then press Connect again.";
             if (e.Contains("cancelled", StringComparison.OrdinalIgnoreCase) || e.Contains("did not return", StringComparison.OrdinalIgnoreCase))
-                return "OpenPixel was not approved. Press Connect again, then press Authorize in the Discord window.";
+                return "RustPixel was not approved. Press Connect again, then press Authorize in the Discord window.";
             if (e.Contains("Client ID", StringComparison.OrdinalIgnoreCase) || e.Contains("client_id", StringComparison.OrdinalIgnoreCase))
                 return "The Client ID is not right. Copy it again from the Discord page and paste it here.";
             return "Discord said: " + e + " Press Connect again.";

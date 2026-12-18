@@ -15,7 +15,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OpenPixel.E2E.Tests.Infrastructure;
+namespace RustPixel.E2E.Tests.Infrastructure;
 
 public sealed record HttpCallResult(
     int StatusCode,

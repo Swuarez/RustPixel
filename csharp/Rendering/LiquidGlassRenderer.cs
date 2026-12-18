@@ -7,11 +7,11 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
+using RustPixel.Accessibility;
+using RustPixel.Core;
 using SkiaSharp;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     public sealed class HitRegion
     {

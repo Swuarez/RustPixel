@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     // The brand mark, embedded in the assembly (assets/island/logo.png).
     // Loaded once and shared by the settings window, the onboarding wizard and the tray icon.
@@ -24,7 +24,7 @@ namespace OpenPixel.Rendering
                 try
                 {
                     using Stream stream = Assembly.GetExecutingAssembly()
-                        .GetManifestResourceStream("OpenPixel.Island.logo.png");
+                        .GetManifestResourceStream("RustPixel.Island.logo.png");
                     if (stream != null)
                     {
                         using var loaded = new Bitmap(stream);
@@ -77,7 +77,7 @@ namespace OpenPixel.Rendering
             try
             {
                 using Stream stream = Assembly.GetExecutingAssembly()
-                    .GetManifestResourceStream("OpenPixel.Brand.OpenPixel.ico");
+                    .GetManifestResourceStream("RustPixel.Brand.RustPixel.ico");
                 if (stream == null) return null;
                 using var loaded = new Icon(stream, new Size(width, height));
                 return (Icon)loaded.Clone();

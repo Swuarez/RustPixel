@@ -8,10 +8,10 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Infrastructure;
+namespace RustPixel.E2E.Tests.Infrastructure;
 
-[CollectionDefinition("OpenPixelE2E", DisableParallelization = true)]
-public sealed class OpenPixelE2ECollection : ICollectionFixture<E2ETestSessionFixture>
+[CollectionDefinition("RustPixelE2E", DisableParallelization = true)]
+public sealed class RustPixelE2ECollection : ICollectionFixture<E2ETestSessionFixture>
 {
 }
 
@@ -56,25 +56,25 @@ public sealed class E2ETestSessionFixture : IDisposable
 public static class TestWorkspace
 {
     public const string RunRegistrySubKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string RunRegistryValueName = "OpenPixel";
+    public const string RunRegistryValueName = "RustPixel";
 
     private static readonly Lazy<string> LazyRepoRoot = new(ResolveRepoRoot);
 
     public static string RepoRoot => LazyRepoRoot.Value;
 
-    public static string OpenPixelExePath
+    public static string RustPixelExePath
     {
         get
         {
-            string rootExe = Path.Combine(RepoRoot, "OpenPixel.exe");
+            string rootExe = Path.Combine(RepoRoot, "RustPixel.exe");
             if (File.Exists(rootExe)) return rootExe;
 
             string[] builtCandidates =
             {
-                Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows10.0.19041.0", "OpenPixel.exe"),
-                Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows", "OpenPixel.exe"),
-                Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows10.0.19041.0", "OpenPixel.exe"),
-                Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows", "OpenPixel.exe")
+                Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows10.0.19041.0", "RustPixel.exe"),
+                Path.Combine(RepoRoot, "bin", "Release", "net10.0-windows", "RustPixel.exe"),
+                Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows10.0.19041.0", "RustPixel.exe"),
+                Path.Combine(RepoRoot, "bin", "Debug", "net10.0-windows", "RustPixel.exe")
             };
             foreach (string candidate in builtCandidates)
             {
@@ -85,15 +85,15 @@ public static class TestWorkspace
         }
     }
 
-    public static string LocalAppDataOpenPixelDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenPixel");
+    public static string LocalAppDataRustPixelDir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPixel");
 
-    public static string RoamingAppDataOpenPixelDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenPixel");
+    public static string RoamingAppDataRustPixelDir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RustPixel");
 
-    public static string SettingsJsonPath => Path.Combine(LocalAppDataOpenPixelDir, "settings.json");
+    public static string SettingsJsonPath => Path.Combine(LocalAppDataRustPixelDir, "settings.json");
 
-    public static string DiagnosticLogPath => Path.Combine(RoamingAppDataOpenPixelDir, "openpixel.log");
+    public static string DiagnosticLogPath => Path.Combine(RoamingAppDataRustPixelDir, "rustpixel.log");
 
     public static string RunRegistryKeyPath => @"HKCU\" + RunRegistrySubKey + @"\" + RunRegistryValueName;
 
@@ -111,14 +111,14 @@ public static class TestWorkspace
             var dir = new DirectoryInfo(seed);
             while (dir != null)
             {
-                if (File.Exists(Path.Combine(dir.FullName, "OpenPixel.csproj")))
+                if (File.Exists(Path.Combine(dir.FullName, "RustPixel.csproj")))
                 {
                     return dir.FullName;
                 }
                 dir = dir.Parent;
             }
         }
-        throw new DirectoryNotFoundException("Could not locate OpenPixel.csproj walking up from BaseDirectory or CurrentDirectory.");
+        throw new DirectoryNotFoundException("Could not locate RustPixel.csproj walking up from BaseDirectory or CurrentDirectory.");
     }
 
     public static string? ReadRunRegistryValue()
@@ -143,7 +143,7 @@ public static class TestWorkspace
 
     public static string CreateIsolatedTempDir(string prefix = "npx")
     {
-        string path = Path.Combine(Path.GetTempPath(), "OpenPixelE2E", $"{prefix}_{Guid.NewGuid():N}");
+        string path = Path.Combine(Path.GetTempPath(), "RustPixelE2E", $"{prefix}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(path);
         return path;
     }
@@ -165,16 +165,16 @@ public sealed class StateBackupGuard : IDisposable
         _localBackupDir = Path.Combine(_backupRoot, "local");
         _roamingBackupDir = Path.Combine(_backupRoot, "roaming");
 
-        _hadLocalDir = Directory.Exists(TestWorkspace.LocalAppDataOpenPixelDir);
+        _hadLocalDir = Directory.Exists(TestWorkspace.LocalAppDataRustPixelDir);
         if (_hadLocalDir)
         {
-            CopyDirectory(TestWorkspace.LocalAppDataOpenPixelDir, _localBackupDir);
+            CopyDirectory(TestWorkspace.LocalAppDataRustPixelDir, _localBackupDir);
         }
 
-        _hadRoamingDir = Directory.Exists(TestWorkspace.RoamingAppDataOpenPixelDir);
+        _hadRoamingDir = Directory.Exists(TestWorkspace.RoamingAppDataRustPixelDir);
         if (_hadRoamingDir)
         {
-            CopyDirectory(TestWorkspace.RoamingAppDataOpenPixelDir, _roamingBackupDir);
+            CopyDirectory(TestWorkspace.RoamingAppDataRustPixelDir, _roamingBackupDir);
         }
 
         _originalRunRegistryValue = TestWorkspace.ReadRunRegistryValue();
@@ -182,8 +182,8 @@ public sealed class StateBackupGuard : IDisposable
 
     public void Restore()
     {
-        RestoreDirectory(TestWorkspace.LocalAppDataOpenPixelDir, _hadLocalDir, _localBackupDir);
-        RestoreDirectory(TestWorkspace.RoamingAppDataOpenPixelDir, _hadRoamingDir, _roamingBackupDir);
+        RestoreDirectory(TestWorkspace.LocalAppDataRustPixelDir, _hadLocalDir, _localBackupDir);
+        RestoreDirectory(TestWorkspace.RoamingAppDataRustPixelDir, _hadRoamingDir, _roamingBackupDir);
         TestWorkspace.WriteRunRegistryValue(_originalRunRegistryValue);
     }
 

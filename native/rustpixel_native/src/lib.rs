@@ -1235,7 +1235,7 @@ pub unsafe extern "C" fn op_radial_step_springs(
 
 // ============================================================================
 // Fast Native Win32 Behind-Notch Window Stack Scanner & Compositor
-// Walks real Z-order in <0.1ms and composites ALL visible non-OpenPixel
+// Walks real Z-order in <0.1ms and composites ALL visible non-RustPixel
 // windows intersecting target_rect back-to-front into dst_hdc, eliminating
 // single-window misses and wallpaper flashes during animations.
 // ============================================================================
@@ -1408,7 +1408,7 @@ mod win_behind {
                             let mut cls_buf = [0u16; 64];
                             let cls_len = GetClassNameW(cur, cls_buf.as_mut_ptr(), 64);
                             if cls_len > 0 && !is_ignored_class(&cls_buf[..cls_len as usize]) {
-                                // Skip separate OpenPlayer.exe wallpaper host windows
+                                // Skip separate RustPixelPlayer.exe wallpaper host windows
                                 let mut title_buf = [0u16; 24];
                                 let title_len = GetWindowTextW(cur, title_buf.as_mut_ptr(), 24);
                                 let is_open_player = title_len == 10

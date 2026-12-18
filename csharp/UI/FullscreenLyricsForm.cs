@@ -5,12 +5,12 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 using SkiaSharp;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     /// <summary>
     /// Built-in high-framerate SkiaSharp Fullscreen BetterLyrics view.
@@ -100,7 +100,7 @@ namespace OpenPixel.UI
             DoubleBuffered = false;
             BackColor = Color.FromArgb(255, 9, 10, 16);
             KeyPreview = true;
-            Text = "OpenPixel Lyrics";
+            Text = "RustPixel Lyrics";
 
             Screen[] screens = Screen.AllScreens;
             Screen cur = Screen.FromPoint(Cursor.Position);

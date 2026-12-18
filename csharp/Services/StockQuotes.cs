@@ -4,9 +4,9 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Real quote lookup for the Stocks widget.
@@ -95,7 +95,7 @@ namespace OpenPixel.Services
                 try
                 {
                     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) OpenPixel/1.0");
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) RustPixel/1.0");
                     foreach (string raw in symbols)
                     {
                         string symbol = (raw ?? "").Trim();

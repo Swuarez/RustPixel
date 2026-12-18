@@ -7,17 +7,17 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Windows 10/11 Desktop Toast Interceptor & Replacer (Unpackaged Win32 + COM)
     // - Watches for Windows native toast banners (Windows.UI.Core.CoreWindow
     //   owned by ShellExperienceHost.exe, e.g. "New notification").
     // - Reads the app name, title, and message body via pure COM IUIAutomation.
-    // - Pushes the notification into OpenPixel's Dynamic Island notch and hides
-    //   the native Windows desktop toast banner so OpenPixel cleanly replaces it.
+    // - Pushes the notification into RustPixel's Dynamic Island notch and hides
+    //   the native Windows desktop toast banner so RustPixel cleanly replaces it.
     // ========================================================================
     public static class WindowsToastInterceptor
     {
@@ -112,7 +112,7 @@ namespace OpenPixel.Services
             var th = new Thread(() => RunLoop(ct))
             {
                 IsBackground = true,
-                Name = "OpenPixelToastInterceptor"
+                Name = "RustPixelToastInterceptor"
             };
             th.SetApartmentState(ApartmentState.MTA);
             th.Start();
@@ -247,8 +247,8 @@ namespace OpenPixel.Services
                     ? string.Join(" · ", texts.GetRange(2, texts.Count - 2))
                     : (texts.Count == 2 ? texts[1] : "");
 
-                // Don't echo OpenPixel's own notifications
-                if (appName.Contains("OpenPixel", StringComparison.OrdinalIgnoreCase)) return;
+                // Don't echo RustPixel's own notifications
+                if (appName.Contains("RustPixel", StringComparison.OrdinalIgnoreCase)) return;
 
                 long nowMs = ConfigManager.GetTickMs();
                 string dedupKey = $"{appName}|{notifTitle}|{notifBody}";
@@ -263,7 +263,7 @@ namespace OpenPixel.Services
                 Color accent = PickAccentForApp(appName);
                 WindowsSystemHooks.PushNotification(state, appName, notifTitle, notifBody, accent, showNotchToast: true);
 
-                // Hide the native Windows desktop toast banner so OpenPixel's notch cleanly replaces it!
+                // Hide the native Windows desktop toast banner so RustPixel's notch cleanly replaces it!
                 if (state.Settings.ReplaceWindowsToasts)
                 {
                     ShowWindow(hWnd, 0 /* SW_HIDE */);

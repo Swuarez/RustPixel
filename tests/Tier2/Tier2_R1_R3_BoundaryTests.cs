@@ -9,12 +9,12 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier2;
+namespace RustPixel.E2E.Tests.Tier2;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier2_R1_R3_BoundaryTests
 {
     private readonly E2ETestSessionFixture _fixture;
@@ -49,7 +49,7 @@ public sealed class Tier2_R1_R3_BoundaryTests
     public async Task F01_BVA_EmptySettingsFileRecoversCleanlyWithoutCrash()
     {
         using var guard = new StateBackupGuard();
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
         File.WriteAllText(TestWorkspace.SettingsJsonPath, string.Empty);
 
         using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500);
@@ -64,7 +64,7 @@ public sealed class Tier2_R1_R3_BoundaryTests
     public async Task F01_BVA_CorruptJsonSettingsFileRecoversCleanly()
     {
         using var guard = new StateBackupGuard();
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
         File.WriteAllText(TestWorkspace.SettingsJsonPath, "{corrupt_json::: [[[");
 
         using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500);
@@ -823,7 +823,7 @@ public sealed class Tier2_R1_R3_BoundaryTests
         using var client = new LoopbackAndDeckClient();
         Assert.True(await client.WaitForLoopbackReadyAsync(8000));
 
-        HttpCallResult nRes = await client.SendNotifyAsync("构建完成 🚀", "Тест passed αβγ", "OpenPixel-CLI");
+        HttpCallResult nRes = await client.SendNotifyAsync("构建完成 🚀", "Тест passed αβγ", "RustPixel-CLI");
         Assert.Equal(200, nRes.StatusCode);
 
         HttpCallResult tRes = await client.SendTileAsync("unicode_1", "データ", "99%", "状態OK");

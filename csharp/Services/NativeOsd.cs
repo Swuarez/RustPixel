@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     /// <summary>
     /// Hides the native Windows 11 volume/brightness OSD popup (untitled no-activate
-    /// XamlExplorerHostIslandWindow) while OpenPixel's "Volume in the island" is active,
+    /// XamlExplorerHostIslandWindow) while RustPixel's "Volume in the island" is active,
     /// restores it on exit/disable, and watches WmiMonitorBrightnessEvent for hardware brightness keys.
     /// </summary>
     public static class NativeOsd

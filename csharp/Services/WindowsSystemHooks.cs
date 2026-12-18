@@ -18,8 +18,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 using Windows.ApplicationModel;
 using Windows.Devices.Radios;
 using Windows.Graphics.Imaging;
@@ -27,7 +27,7 @@ using Windows.Media.Control;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Real Windows System Hooks (Zero Placeholders)
@@ -194,7 +194,7 @@ namespace OpenPixel.Services
         private static HttpClient CreateSharedHttpClient()
         {
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-            try { client.DefaultRequestHeaders.UserAgent.ParseAdd($"OpenPixel/{AutoUpdater.CurrentVersion}"); } catch { }
+            try { client.DefaultRequestHeaders.UserAgent.ParseAdd($"RustPixel/{AutoUpdater.CurrentVersion}"); } catch { }
             return client;
         }
 
@@ -248,7 +248,7 @@ namespace OpenPixel.Services
                 catch { }
                 try { SyncInitialSystemToggles(state); } catch { }
                 try { NativeOsd.StartBrightnessWatcher(state); } catch { }
-                try { if (!OpenPixel.Dbg.Off("media")) InitializeSmtcAsync(state); } catch { }
+                try { if (!RustPixel.Dbg.Off("media")) InitializeSmtcAsync(state); } catch { }
                 try { PollRealMediaSession(state); } catch { }
                 try { PollCodingAgents(state); } catch { }
                 RequestUiWake();
@@ -837,13 +837,13 @@ namespace OpenPixel.Services
                     bool touchesTop = rc.top <= notchBounds.Top + 48 && w >= (int)(notchBounds.Width * 0.70f);
                     if (!touchesTop) return true;
 
-                    // Exclude OpenPlayer (live video wallpaper), OpenPixel, shell hosts, and wallpaper engines
+                    // Exclude RustPixelPlayer (live video wallpaper), RustPixel, shell hosts, and wallpaper engines
                     try
                     {
                         using var p = Process.GetProcessById((int)pid);
                         string pn = p.ProcessName ?? "";
-                        if (pn.Equals("OpenPlayer", StringComparison.OrdinalIgnoreCase) ||
-                            pn.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase) ||
+                        if (pn.Equals("RustPixelPlayer", StringComparison.OrdinalIgnoreCase) ||
+                            pn.Equals("RustPixel", StringComparison.OrdinalIgnoreCase) ||
                             pn.Equals("SearchHost", StringComparison.OrdinalIgnoreCase) ||
                             pn.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) ||
                             pn.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ||
@@ -1548,7 +1548,7 @@ namespace OpenPixel.Services
         {
             if (string.IsNullOrWhiteSpace(appOrPath)) return true;
             string name = Path.GetFileName(appOrPath);
-            if (name.Equals("OpenPixel.exe", StringComparison.OrdinalIgnoreCase) ||
+            if (name.Equals("RustPixel.exe", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("svchost.exe", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("audiodg.exe", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("System", StringComparison.OrdinalIgnoreCase) ||

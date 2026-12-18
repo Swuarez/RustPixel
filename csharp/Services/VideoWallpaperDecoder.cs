@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Live video wallpaper decoder (Media Foundation Source Reader).
@@ -111,7 +111,7 @@ namespace OpenPixel.Services
             _thread = new Thread(DecodeLoop)
             {
                 IsBackground = true,
-                Name = "OpenPixel.VideoWallpaper"
+                Name = "RustPixel.VideoWallpaper"
             };
             _thread.Start();
         }
@@ -245,7 +245,7 @@ namespace OpenPixel.Services
 
                 if (!Open(ref reader, out int width, out int height, out double fps))
                 {
-                    OpenPixel.Core.ConfigManager.LogDiagnostic($"live-wallpaper MediaFailed: path='{_path}' error='{_lastError}'");
+                    RustPixel.Core.ConfigManager.LogDiagnostic($"live-wallpaper MediaFailed: path='{_path}' error='{_lastError}'");
                     return;
                 }
 
@@ -253,7 +253,7 @@ namespace OpenPixel.Services
                 _height = height;
                 _hasVideo = true;
                 _lastError = "";
-                OpenPixel.Core.ConfigManager.LogDiagnostic($"live-wallpaper MediaOpened: path='{_path}' {width}x{height}@{fps:F1}fps fmt={_format}");
+                RustPixel.Core.ConfigManager.LogDiagnostic($"live-wallpaper MediaOpened: path='{_path}' {width}x{height}@{fps:F1}fps fmt={_format}");
                 _resume.Wait();
 
                 double frameMs = 1000.0 / Math.Clamp(fps, 1.0, 120.0);
@@ -311,7 +311,7 @@ namespace OpenPixel.Services
             catch (Exception ex)
             {
                 _lastError = ex.GetType().Name;
-                OpenPixel.Core.ConfigManager.LogDiagnostic($"live-wallpaper MediaFailed (exception): path='{_path}' {ex.Message}");
+                RustPixel.Core.ConfigManager.LogDiagnostic($"live-wallpaper MediaFailed (exception): path='{_path}' {ex.Message}");
             }
             finally
             {

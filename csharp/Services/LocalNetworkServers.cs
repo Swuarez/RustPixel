@@ -18,10 +18,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Local Network Servers (Windows PC Side)
@@ -297,7 +297,7 @@ namespace OpenPixel.Services
             return codeStr;
         }
 
-        // The QR in the "Send to your phone" card has to install OpenPixel on the
+        // The QR in the "Send to your phone" card has to install RustPixel on the
         // phone, so it carries the published Android build instead of a custom
         // scheme (a camera app cannot open openpixel-deck://) or the shelf page.
         public const string AndroidAppDownloadUrl =
@@ -567,7 +567,7 @@ namespace OpenPixel.Services
                 return true;
             }
 
-            outJson = $"{{\"app\":\"OpenPixel\",\"version\":\"{AutoUpdater.CurrentVersion}\",\"loopback\":true}}";
+            outJson = $"{{\"app\":\"RustPixel\",\"version\":\"{AutoUpdater.CurrentVersion}\",\"loopback\":true}}";
             return true;
         }
 
@@ -678,7 +678,7 @@ namespace OpenPixel.Services
                 {
                     using var form = new Form
                     {
-                        Text = "OpenPixel Deck — Pairing Request",
+                        Text = "RustPixel Deck — Pairing Request",
                         Width = 420,
                         Height = 230,
                         FormBorderStyle = FormBorderStyle.FixedDialog,
@@ -693,7 +693,7 @@ namespace OpenPixel.Services
 
                     var lblTitle = new Label
                     {
-                        Text = "Allow new OpenPixel Deck device?",
+                        Text = "Allow new RustPixel Deck device?",
                         Left = 20,
                         Top = 18,
                         Width = 370,
@@ -808,7 +808,7 @@ namespace OpenPixel.Services
             if (path.Equals("/shelf", StringComparison.OrdinalIgnoreCase))
             {
                 var sb = new StringBuilder();
-                sb.Append("<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>OpenPixel Files</title>");
+                sb.Append("<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>RustPixel Files</title>");
                 sb.Append("<style>");
                 sb.Append("*{box-sizing:border-box}body{margin:0;background:#0b0b0d;color:#f4f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:22px 18px 40px;max-width:560px;margin-inline:auto}");
                 sb.Append(".top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}h1{font-size:20px;margin:0;font-weight:700}.sub{color:#8e8e98;font-size:13px;margin:4px 0 0}");
@@ -838,7 +838,7 @@ namespace OpenPixel.Services
                     }
                     if (state.ShelfFiles.Count == 0)
                     {
-                        sb.Append("<div class='empty'>No files on the PC shelf yet.<br>Drop files on the OpenPixel island or click <strong>+ Pick files from PC</strong> in the QR card, then tap Refresh.</div>");
+                        sb.Append("<div class='empty'>No files on the PC shelf yet.<br>Drop files on the RustPixel island or click <strong>+ Pick files from PC</strong> in the QR card, then tap Refresh.</div>");
                     }
                     else
                     {
@@ -975,14 +975,14 @@ namespace OpenPixel.Services
                         state.Notifications.Insert(0, new NotificationItem
                         {
                             Id = ConfigManager.GetTickMs(),
-                            AppName = "OpenPixel Deck",
+                            AppName = "RustPixel Deck",
                             Title = $"Pair request: {deviceName}",
                             Body = $"{model} ({osVer}) from {remoteIp}",
                             TimeStr = DateTime.Now.ToString("HH:mm"),
                             RelativeStr = "Just now"
                         });
                         state.ToastPopupType = TopPopupType.Notice;
-                        state.ToastTitle = "OpenPixel Deck Pairing";
+                        state.ToastTitle = "RustPixel Deck Pairing";
                         state.ToastSubtitle = $"Approve {deviceName} ({model})?";
                         state.ToastAccent = Color.FromArgb(255, 43, 228, 234);
                         state.ToastIsReminder = false;
@@ -1534,7 +1534,7 @@ namespace OpenPixel.Services
                 return ("200 OK", "application/json", Encoding.UTF8.GetBytes("{\"ok\":true}"), "");
             }
 
-            return ("200 OK", "application/json", Encoding.UTF8.GetBytes("{\"ok\":true,\"service\":\"OpenPixelDeck\"}"), "");
+            return ("200 OK", "application/json", Encoding.UTF8.GetBytes("{\"ok\":true,\"service\":\"RustPixelDeck\"}"), "");
         }
 
         internal static void ExecutePadCommand(string act, int dx = 0, int dy = 0, string text = "")

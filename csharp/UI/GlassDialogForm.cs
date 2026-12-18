@@ -4,11 +4,11 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     /// <summary>
     /// Shared Liquid Glass surface for the remaining modal dialogs (GitHub/AI text

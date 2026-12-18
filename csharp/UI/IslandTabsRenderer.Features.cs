@@ -4,12 +4,12 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 using SkiaSharp;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public static partial class IslandTabsRenderer
     {
@@ -910,7 +910,7 @@ namespace OpenPixel.UI
             {
                 r.DrawTextStr("Connect Discord (1-time setup)", new RectangleF(x, y + 40.0f, w, 18.0f), 10.8f, true, theme.TextPrimary);
                 r.DrawTextStr(
-                    "1. Click Open Discord page. Click New Application and name it OpenPixel.\n" +
+                    "1. Click Open Discord page. Click New Application and name it RustPixel.\n" +
                     "2. Click OAuth2, add the address to Redirects, then click Save Changes.\n" +
                     "3. Copy the Client ID and the Secret. Click Setup & Connect.",
                     new RectangleF(x, y + 60.0f, w - 4.0f, 56.0f), 8.8f, false, theme.TextMuted, noWrap: false);
@@ -1209,7 +1209,7 @@ namespace OpenPixel.UI
             }
             if (!state.Conversion.Busy)
             {
-                r.DrawTextStr("Shift + right-click any file in Explorer → Convert with OpenPixel",
+                r.DrawTextStr("Shift + right-click any file in Explorer → Convert with RustPixel",
                     new RectangleF(x, y + 257.0f, w, 14.0f), 8.0f, false, FeatureInk(theme, 82));
             }
             if (state.Conversion.Busy && state.Conversion.ProgressPercent >= 0)

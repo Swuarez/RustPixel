@@ -8,15 +8,15 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>OpenPixel</AssemblyName>
-    <RootNamespace>OpenPixel</RootNamespace>
+    <AssemblyName>RustPixel</AssemblyName>
+    <RootNamespace>RustPixel</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <NoWarn>CA1416;WFO1000</NoWarn>
     <!-- The brand mark on the taskbar, window and Explorer icon. Without this the
          app inherits the generic .NET icon, which shows as a blank white square. -->
-    <ApplicationIcon>assets\brand\OpenPixel.ico</ApplicationIcon>
+    <ApplicationIcon>assets\brand\RustPixel.ico</ApplicationIcon>
     <!-- Keep JIT execution identical between dev builds and single-file self-contained releases -->
     <PublishReadyToRun>false</PublishReadyToRun>
     <!-- JIT methods fully optimized on first call instead of a background worker
@@ -42,19 +42,19 @@
     <EmbeddedResource Remove="tests\**" />
     <!-- Inter ships inside the assembly so the UI font never depends on the PC. -->
     <EmbeddedResource Include="assets\island\*.png">
-      <LogicalName>OpenPixel.Island.%(Filename)%(Extension)</LogicalName>
+      <LogicalName>RustPixel.Island.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="assets\brand\OpenPixel.ico">
-      <LogicalName>OpenPixel.Brand.OpenPixel.ico</LogicalName>
+    <EmbeddedResource Include="assets\brand\RustPixel.ico">
+      <LogicalName>RustPixel.Brand.RustPixel.ico</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="assets\fonts\*.ttf">
-      <LogicalName>OpenPixel.Fonts.%(Filename)%(Extension)</LogicalName>
+      <LogicalName>RustPixel.Fonts.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="assets\fonts\*.otf">
-      <LogicalName>OpenPixel.Fonts.%(Filename)%(Extension)</LogicalName>
+      <LogicalName>RustPixel.Fonts.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
     <!-- Native Rust accelerator DLL (embedded in single-file publish; automatic C# fallback if absent) -->
-    <Content Include="openpixel_native.dll" Condition="Exists('openpixel_native.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="rustpixel_native.dll" Condition="Exists('rustpixel_native.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -72,7 +72,7 @@
     <MakeDir Directories="$(IntermediateOutputPath)" />
     <WriteLinesToFile
       File="$(AppVersionGeneratedFile)"
-      Lines="// &lt;auto-generated/&gt; generated from version.txt;namespace OpenPixel.Core;{;    internal static class AppVersion;    {;        public const string Value = &quot;$(AppVersion)&quot;%3B;    };;}"
+      Lines="// &lt;auto-generated/&gt; generated from version.txt;namespace RustPixel.Core;{;    internal static class AppVersion;    {;        public const string Value = &quot;$(AppVersion)&quot;%3B;    };;}"
       Overwrite="true"
       WriteOnlyWhenDifferent="true" />
     <ItemGroup>
@@ -81,19 +81,19 @@
     </ItemGroup>
   </Target>
 
-  <!-- Keep the runnable OpenPixel.exe in the repository root identical to every
+  <!-- Keep the runnable RustPixel.exe in the repository root identical to every
        Release build (apphost + its runtime files must sit next to the exe).
-       A running OpenPixel holds these files open, so the build closes it and
+       A running RustPixel holds these files open, so the build closes it and
        retries: after every Release build the root copies are the new ones. -->
   <Target Name="RefreshRootExecutable" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' and '$(SkipRootRefresh)' != 'true'">
     <PropertyGroup>
       <RootAppDir>$(MSBuildProjectDirectory)\</RootAppDir>
     </PropertyGroup>
     <ItemGroup>
-      <RootAppFiles Include="$(TargetDir)OpenPixel.exe" />
-      <RootAppFiles Include="$(TargetDir)OpenPixel.dll" />
-      <RootAppFiles Include="$(TargetDir)OpenPixel.deps.json" />
-      <RootAppFiles Include="$(TargetDir)OpenPixel.runtimeconfig.json" />
+      <RootAppFiles Include="$(TargetDir)RustPixel.exe" />
+      <RootAppFiles Include="$(TargetDir)RustPixel.dll" />
+      <RootAppFiles Include="$(TargetDir)RustPixel.deps.json" />
+      <RootAppFiles Include="$(TargetDir)RustPixel.runtimeconfig.json" />
       <RootAppFilesAtRoot Include="@(RootAppFiles->'$(RootAppDir)%(Filename)%(Extension)')" />
     </ItemGroup>
 
@@ -102,11 +102,11 @@
 
     <PropertyGroup>
       <_RootAppFilesExist>false</_RootAppFilesExist>
-      <_RootAppFilesExist Condition="Exists('$(RootAppDir)OpenPixel.exe') and Exists('$(RootAppDir)OpenPixel.dll') and Exists('$(RootAppDir)OpenPixel.deps.json') and Exists('$(RootAppDir)OpenPixel.runtimeconfig.json')">true</_RootAppFilesExist>
+      <_RootAppFilesExist Condition="Exists('$(RootAppDir)RustPixel.exe') and Exists('$(RootAppDir)RustPixel.dll') and Exists('$(RootAppDir)RustPixel.deps.json') and Exists('$(RootAppDir)RustPixel.runtimeconfig.json')">true</_RootAppFilesExist>
     </PropertyGroup>
 
-    <!-- Compare every file, not just the apphost: OpenPixel.exe is generic and
-         can be byte-identical while OpenPixel.dll still holds old code. -->
+    <!-- Compare every file, not just the apphost: RustPixel.exe is generic and
+         can be byte-identical while RustPixel.dll still holds old code. -->
     <GetFileHash Files="@(RootAppFiles)" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="_FreshAppHashes" />
     </GetFileHash>
@@ -118,24 +118,24 @@
       <_RootAppNeedsRefresh Condition="'$(_RootAppFilesExist)' != 'true' or '@(_FreshAppHashes->'%(Filename)%(Extension)=%(FileHash)')' != '@(_RootAppHashes->'%(Filename)%(Extension)=%(FileHash)')'">true</_RootAppNeedsRefresh>
     </PropertyGroup>
 
-    <Message Condition="'$(_RootAppNeedsRefresh)' == 'true'" Importance="high" Text="Replacing root OpenPixel.exe with the new build." />
+    <Message Condition="'$(_RootAppNeedsRefresh)' == 'true'" Importance="high" Text="Replacing root RustPixel.exe with the new build." />
 
     <!-- Stale copies mean the app is running: close it so the files can be written. -->
-    <Exec Condition="'$(_RootAppNeedsRefresh)' == 'true'" Command="taskkill /F /IM OpenPixel.exe" IgnoreExitCode="true" ContinueOnError="WarnAndContinue" StandardOutputImportance="low" StandardErrorImportance="low" />
+    <Exec Condition="'$(_RootAppNeedsRefresh)' == 'true'" Command="taskkill /F /IM RustPixel.exe" IgnoreExitCode="true" ContinueOnError="WarnAndContinue" StandardOutputImportance="low" StandardErrorImportance="low" />
 
     <!-- Retries cover the moment while a terminated app releases its handles. -->
     <Copy Condition="'$(_RootAppNeedsRefresh)' == 'true'" SourceFiles="@(RootAppFiles)" DestinationFolder="$(MSBuildProjectDirectory)" Retries="10" RetryDelayMilliseconds="300" />
 
-    <GetFileHash Files="@(RootAppFilesAtRoot)" Algorithm="SHA256" Condition="Exists('$(RootAppDir)OpenPixel.dll')">
+    <GetFileHash Files="@(RootAppFilesAtRoot)" Algorithm="SHA256" Condition="Exists('$(RootAppDir)RustPixel.dll')">
       <Output TaskParameter="Items" ItemName="_RootAppHashesAfter" />
     </GetFileHash>
-    <Error Condition="'@(_FreshAppHashes->'%(Filename)%(Extension)=%(FileHash)')' != '@(_RootAppHashesAfter->'%(Filename)%(Extension)=%(FileHash)')'" Text="The root OpenPixel.exe/dll could not be replaced with the new build (still locked by another process)." />
+    <Error Condition="'@(_FreshAppHashes->'%(Filename)%(Extension)=%(FileHash)')' != '@(_RootAppHashesAfter->'%(Filename)%(Extension)=%(FileHash)')'" Text="The root RustPixel.exe/dll could not be replaced with the new build (still locked by another process)." />
 
     <!-- The embedded web view, WinRT projections, and System.Management need
          their managed assemblies and native loaders (under runtimes/<rid>/native)
-         next to the root OpenPixel.exe so it stays runnable standalone. -->
+         next to the root RustPixel.exe so it stays runnable standalone. -->
     <ItemGroup>
-      <RootRuntimeDlls Include="$(TargetDir)*.dll" Exclude="$(TargetDir)OpenPixel.dll" />
+      <RootRuntimeDlls Include="$(TargetDir)*.dll" Exclude="$(TargetDir)RustPixel.dll" />
       <RootWebNative Include="$(TargetDir)runtimes\**\*.*" />
       <RootRuntimeDllTarget Include="@(RootRuntimeDlls->'$(RootAppDir)%(Filename)%(Extension)')" />
       <RootWebNativeTarget Include="@(RootWebNative->'$(RootAppDir)runtimes\%(RecursiveDir)%(Filename)%(Extension)')" />
@@ -143,7 +143,7 @@
     <Copy SourceFiles="@(RootRuntimeDlls)" DestinationFiles="@(RootRuntimeDllTarget)" SkipUnchangedFiles="true" Retries="5" RetryDelayMilliseconds="200" ContinueOnError="WarnAndContinue" />
     <Copy SourceFiles="@(RootWebNative)" DestinationFiles="@(RootWebNativeTarget)" SkipUnchangedFiles="true" Retries="5" RetryDelayMilliseconds="200" ContinueOnError="WarnAndContinue" />
     <!-- Remove stale self-contained host DLLs from the repo root so the framework-dependent
-         OpenPixel.exe always resolves the installed .NET Desktop Runtime instead of failing
+         RustPixel.exe always resolves the installed .NET Desktop Runtime instead of failing
          with a false ".NET Desktop Runtime required" prompt. -->
     <Delete Files="$(RootAppDir)hostfxr.dll;$(RootAppDir)hostpolicy.dll;$(RootAppDir)coreclr.dll" ContinueOnError="WarnAndContinue" />
   </Target>

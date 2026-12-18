@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace OpenPixel.E2E.Tests.Infrastructure;
+namespace RustPixel.E2E.Tests.Infrastructure;
 
 public sealed record CliExecutionResult(
     int ExitCode,
@@ -48,7 +48,7 @@ public static class ProcessAndWindowDriver
     private const long WS_EX_TOPMOST = 0x00000008L;
     private const uint GW_HWNDNEXT = 2;
 
-    private static readonly int[] DefaultOpenPixelPorts = { 47823, 47824, 47825, 47826 };
+    private static readonly int[] DefaultRustPixelPorts = { 47823, 47824, 47825, 47826 };
 
     public static Task<CliExecutionResult> RunCliAsync(
         string args,
@@ -56,7 +56,7 @@ public static class ProcessAndWindowDriver
         string? workingDirectory = null)
     {
         return RunProcessAsync(
-            TestWorkspace.OpenPixelExePath,
+            TestWorkspace.RustPixelExePath,
             args,
             timeoutMs,
             workingDirectory ?? TestWorkspace.RepoRoot);
@@ -141,9 +141,9 @@ public static class ProcessAndWindowDriver
         return new CliExecutionResult(exitCode, outStr, errStr, timedOut, sw.Elapsed);
     }
 
-    public static IReadOnlyList<int> GetRunningOpenPixelPids()
+    public static IReadOnlyList<int> GetRunningRustPixelPids()
     {
-        return Process.GetProcessesByName("OpenPixel")
+        return Process.GetProcessesByName("RustPixel")
             .Select(p =>
             {
                 try { return p.Id; }
@@ -155,21 +155,21 @@ public static class ProcessAndWindowDriver
             .ToArray();
     }
 
-    public static IReadOnlyList<int> GetBoundOpenPixelPorts()
+    public static IReadOnlyList<int> GetBoundRustPixelPorts()
     {
         var props = IPGlobalProperties.GetIPGlobalProperties();
         var tcp = props.GetActiveTcpListeners().Select(ep => ep.Port);
         var udp = props.GetActiveUdpListeners().Select(ep => ep.Port);
         var active = new HashSet<int>(tcp.Concat(udp));
-        return DefaultOpenPixelPorts.Where(active.Contains).ToArray();
+        return DefaultRustPixelPorts.Where(active.Contains).ToArray();
     }
 
-    private const string AllowKillEnvVar = "OPENPIXEL_E2E_ALLOW_KILL";
+    private const string AllowKillEnvVar = "RUSTPIXEL_E2E_ALLOW_KILL";
     private static bool _suiteMayTerminate = false;
 
-    public static bool TerminateAllOpenPixelInstances(bool force = false)
+    public static bool TerminateAllRustPixelInstances(bool force = false)
     {
-        Process[] running = Process.GetProcessesByName("OpenPixel");
+        Process[] running = Process.GetProcessesByName("RustPixel");
         if (running.Length == 0) return true;
 
         // Never silently kill an app the suite did not start (usually the user's
@@ -206,8 +206,8 @@ public static class ProcessAndWindowDriver
         int readinessTimeoutMs = 12000,
         string? extraArgs = null)
     {
-        IReadOnlyList<int> preExisting = GetRunningOpenPixelPids();
-        if (ensureExclusivePorts && (preExisting.Count > 0 || GetBoundOpenPixelPorts().Count > 0))
+        IReadOnlyList<int> preExisting = GetRunningRustPixelPids();
+        if (ensureExclusivePorts && (preExisting.Count > 0 || GetBoundRustPixelPorts().Count > 0))
         {
             // Never silently kill a user's running app (often the installed copy).
             // The E2E suite may only terminate instances when explicitly allowed.
@@ -218,12 +218,12 @@ public static class ProcessAndWindowDriver
             if (preExisting.Count > 0 && !allowKill)
             {
                 throw new InvalidOperationException(
-                    $"OpenPixel is already running (PID {string.Join(", ", preExisting)}). " +
-                    "Close it before running the E2E suite, or set OPENPIXEL_E2E_ALLOW_KILL=1 to let the suite terminate it.");
+                    $"RustPixel is already running (PID {string.Join(", ", preExisting)}). " +
+                    "Close it before running the E2E suite, or set RUSTPIXEL_E2E_ALLOW_KILL=1 to let the suite terminate it.");
             }
-            TerminateAllOpenPixelInstances(force: true);
+            TerminateAllRustPixelInstances(force: true);
             var portDeadline = DateTime.UtcNow.AddMilliseconds(3000);
-            while (DateTime.UtcNow < portDeadline && GetBoundOpenPixelPorts().Count > 0)
+            while (DateTime.UtcNow < portDeadline && GetBoundRustPixelPorts().Count > 0)
             {
                 await Task.Delay(100).ConfigureAwait(false);
             }
@@ -231,14 +231,14 @@ public static class ProcessAndWindowDriver
 
         var psi = new ProcessStartInfo
         {
-            FileName = TestWorkspace.OpenPixelExePath,
+            FileName = TestWorkspace.RustPixelExePath,
             Arguments = extraArgs ?? string.Empty,
             WorkingDirectory = TestWorkspace.RepoRoot,
             UseShellExecute = false
         };
 
         var proc = Process.Start(psi)
-            ?? throw new InvalidOperationException($"Failed to start GUI session: {TestWorkspace.OpenPixelExePath}");
+            ?? throw new InvalidOperationException($"Failed to start GUI session: {TestWorkspace.RustPixelExePath}");
 
         _suiteMayTerminate = true;
         var session = new GuiSession(proc, preExisting);
@@ -249,7 +249,7 @@ public static class ProcessAndWindowDriver
             while (sw.ElapsedMilliseconds < readinessTimeoutMs)
             {
                 if (proc.HasExited)
-                    throw new InvalidOperationException($"OpenPixel.exe exited prematurely during startup with code {proc.ExitCode}.");
+                    throw new InvalidOperationException($"RustPixel.exe exited prematurely during startup with code {proc.ExitCode}.");
 
                 if (await TryProbeTcpPortAsync("127.0.0.1", 47823, 250).ConfigureAwait(false))
                 {
@@ -267,7 +267,7 @@ public static class ProcessAndWindowDriver
             }
 
             if (!loopbackUp && proc.HasExited)
-                throw new InvalidOperationException($"OpenPixel.exe exited during startup settle with code {proc.ExitCode}.");
+                throw new InvalidOperationException($"RustPixel.exe exited during startup settle with code {proc.ExitCode}.");
 
             return session;
         }
@@ -299,13 +299,13 @@ public static class ProcessAndWindowDriver
 
         public Process Process { get; }
         public int Pid { get; }
-        public IReadOnlyList<int> PreExistingOpenPixelPids { get; }
+        public IReadOnlyList<int> PreExistingRustPixelPids { get; }
 
         internal GuiSession(Process process, IReadOnlyList<int> preExistingPids)
         {
             Process = process;
             Pid = process.Id;
-            PreExistingOpenPixelPids = preExistingPids;
+            PreExistingRustPixelPids = preExistingPids;
         }
 
         public IReadOnlyList<WindowSnapshot> GetOwnedWindows(bool visibleOnly = false) =>
@@ -353,7 +353,7 @@ public static class ProcessAndWindowDriver
 
     private static void KillWatchdogsForPid(int parentPid)
     {
-        foreach (Process p in Process.GetProcessesByName("OpenPixel"))
+        foreach (Process p in Process.GetProcessesByName("RustPixel"))
         {
             try
             {
@@ -840,7 +840,7 @@ public static class ProcessAndWindowDriver
     // -------------------------------------------------------------------------
 
     public static DummyTestWindow CreateDummyFullscreenWindow(
-        string title = "OpenPixelE2E_FullscreenDummy",
+        string title = "RustPixelE2E_FullscreenDummy",
         int screenIndex = 0)
     {
         Screen[] screens = Screen.AllScreens;
@@ -850,7 +850,7 @@ public static class ProcessAndWindowDriver
 
     public static DummyTestWindow CreateDummyNormalWindow(
         Rectangle? bounds = null,
-        string title = "OpenPixelE2E_NormalDummy",
+        string title = "RustPixelE2E_NormalDummy",
         bool topMost = false)
     {
         Rectangle area = bounds ?? new Rectangle(120, 120, 640, 420);

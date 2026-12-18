@@ -10,13 +10,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
-using OpenPixel.UI;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
+using RustPixel.UI;
 
-namespace OpenPixel
+namespace RustPixel
 {
     internal static partial class Program
     {
@@ -278,7 +278,7 @@ namespace OpenPixel
             string cfgBackup = File.Exists(cfgPath) ? File.ReadAllText(cfgPath) : null;
             WindowsSystemHooks.Initialize(state);
 
-            string dir = Path.Combine(Path.GetTempPath(), "openpixel-shelf-drag-test");
+            string dir = Path.Combine(Path.GetTempPath(), "rustpixel-shelf-drag-test");
             try { Directory.CreateDirectory(dir); } catch { }
             string fileA = Path.Combine(dir, "drag-a.txt");
             string fileB = Path.Combine(dir, "drag-b.txt");
@@ -309,7 +309,7 @@ namespace OpenPixel
                     catch { }
                     Thread.Sleep(15);
                 }
-            }) { IsBackground = true, Name = "OpenPixelShelfDragPing" };
+            }) { IsBackground = true, Name = "RustPixelShelfDragPing" };
             pinger.Start();
 
             void Pump(int ms)
@@ -568,7 +568,7 @@ namespace OpenPixel
                     report = $"dialog responded ping={pingMs}ms hung={hung} scheduledFrames={scheduledDelta} closed=True";
                     Volatile.Write(ref outcome, 1);
                 }
-            }) { IsBackground = true, Name = "OpenPixelModalProbe" };
+            }) { IsBackground = true, Name = "RustPixelModalProbe" };
             helper.Start();
 
             float scale = form.TestDipScale;
@@ -633,7 +633,7 @@ namespace OpenPixel
                 Console.WriteLine("[FAIL] Modal dialog test timed out");
                 Console.Out.Flush();
                 Process.GetCurrentProcess().Kill();
-            }) { IsBackground = true, Name = "OpenPixelModalWatchdog" };
+            }) { IsBackground = true, Name = "RustPixelModalWatchdog" };
             watchdog.Start();
 
             IslandMainForm form = null;
@@ -647,8 +647,8 @@ namespace OpenPixel
                 // microphone input does; otherwise the 800 ms input window closes and
                 // the scheduled-frame loop parks itself.
                 state.InlineInputActive = true;
-                state.Settings.GitHubUsername = "openpixel-modal-test";
-                state.GitHub.Username = "openpixel-modal-test";
+                state.Settings.GitHubUsername = "rustpixel-modal-test";
+                state.GitHub.Username = "rustpixel-modal-test";
                 state.GitHub.HasData = true;
                 state.GitHub.FetchedMs = ConfigManager.GetTickMs();
                 state.GitHub.ReposFetchedMs = ConfigManager.GetTickMs();
@@ -971,7 +971,7 @@ namespace OpenPixel
             string cfgBackup = File.Exists(cfgPath) ? File.ReadAllText(cfgPath) : null;
             WindowsSystemHooks.Initialize(state);
 
-            string dir = Path.Combine(Path.GetTempPath(), "openpixel-shelf-test");
+            string dir = Path.Combine(Path.GetTempPath(), "rustpixel-shelf-test");
             try { Directory.CreateDirectory(dir); } catch { }
             // A 3000x2000 photo is the slowest thumbnail the shelf can meet.
             string bigPhoto = Path.Combine(dir, "big-photo.png");
@@ -1018,7 +1018,7 @@ namespace OpenPixel
                     catch { }
                     Thread.Sleep(15);
                 }
-            }) { IsBackground = true, Name = "OpenPixelShelfPing" };
+            }) { IsBackground = true, Name = "RustPixelShelfPing" };
             pinger.Start();
 
             void Pump(int ms)
@@ -1126,7 +1126,7 @@ namespace OpenPixel
                     f.Close();
                 }
                 catch { hungReady.Set(); }
-            }) { IsBackground = true, Name = "OpenPixelHungWindow" };
+            }) { IsBackground = true, Name = "RustPixelHungWindow" };
             try { hungThread.SetApartmentState(ApartmentState.STA); } catch { }
             hungThread.Start();
             if (hungReady.Wait(3000) && hungHwnd != IntPtr.Zero)
@@ -1386,7 +1386,7 @@ namespace OpenPixel
             s.TextScale = 1.0f;
             s.ShowSongTitleInClosedPill = false;
             s.Visualizer = VisualizerStyle.Pixels;
-            s.ProgressBar = OpenPixel.Core.ProgressBarStyle.Wave;
+            s.ProgressBar = RustPixel.Core.ProgressBarStyle.Wave;
             s.CardBackground = CardBackgroundMode.Plain;
             s.PanelOrder = new List<PanelId>
             {
@@ -1449,13 +1449,13 @@ namespace OpenPixel
                 Preview = "3 files",
                 SourceInfo = "Temp",
                 TimestampMs = hudNow - 40000,
-                FilePaths = new List<string> { "openpixel-demo.zip", "brand-kit.fig", "island.js" }
+                FilePaths = new List<string> { "rustpixel-demo.zip", "brand-kit.fig", "island.js" }
             });
             state.ClipboardHistory.Add(new ClipboardEntry
             {
                 Category = ClipboardCategory.Files,
                 Preview = "Invoice",
-                SourceInfo = "OpenPixel demo",
+                SourceInfo = "RustPixel demo",
                 TimestampMs = hudNow - 12000,
                 FilePaths = new List<string> { "October.pdf" }
             });
@@ -1463,7 +1463,7 @@ namespace OpenPixel
             state.ClipboardHistory.Add(hudImageEntry);
             try
             {
-                string hudImagePath = Path.Combine(Path.GetTempPath(), "openpixel-hud-image.png");
+                string hudImagePath = Path.Combine(Path.GetTempPath(), "rustpixel-hud-image.png");
                 using (var bmp = new Bitmap(240, 240))
                 {
                     using (var g = Graphics.FromImage(bmp))
@@ -1475,7 +1475,7 @@ namespace OpenPixel
                         try
                         {
                             using Stream? photoStream = typeof(Program).Assembly
-                                .GetManifestResourceStream("OpenPixel.Island.clip-photo.png");
+                                .GetManifestResourceStream("RustPixel.Island.clip-photo.png");
                             if (photoStream != null) art = new Bitmap(photoStream);
                         }
                         catch { }
@@ -1504,7 +1504,7 @@ namespace OpenPixel
             try
             {
                 using Stream? coverStream = typeof(Program).Assembly
-                    .GetManifestResourceStream("OpenPixel.Island.music-cover.png");
+                    .GetManifestResourceStream("RustPixel.Island.music-cover.png");
                 if (coverStream != null) albumArt = new Bitmap(coverStream);
             }
             catch { }
@@ -1579,7 +1579,7 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
                 if (!Shot(name, true, panels[i], true)) ++failed;
             }
 
-            Console.WriteLine($"HUD_FONT geist={OpenPixel.Rendering.UiFonts.IsGeist} scale={OpenPixel.Rendering.UiFonts.SizeScaleFactor} mono={OpenPixel.Rendering.UiFonts.MonoFamilyName}");
+            Console.WriteLine($"HUD_FONT geist={RustPixel.Rendering.UiFonts.IsGeist} scale={RustPixel.Rendering.UiFonts.SizeScaleFactor} mono={RustPixel.Rendering.UiFonts.MonoFamilyName}");
             Console.WriteLine($"HUD_TEST dir={Path.GetFullPath(dir)} shots={4 + panels.Length - failed} failed={failed}");
             return failed == 0 ? 0 : 1;
         }
@@ -2109,7 +2109,7 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
                     Check(exe + " is not a game", !Decide(exe, false, true, false));
 
                 // Explorer, chat, Office and normal desktop apps are not games.
-                foreach (string exe in new[] { "explorer.exe", "Discord.exe", "ChatGPT.exe", "Telegram.exe", "WINWORD.EXE", "EXCEL.EXE", "notepad.exe", "Code.exe", "OpenPixel.exe" })
+                foreach (string exe in new[] { "explorer.exe", "Discord.exe", "ChatGPT.exe", "Telegram.exe", "WINWORD.EXE", "EXCEL.EXE", "notepad.exe", "Code.exe", "RustPixel.exe" })
                     Check(exe + " is not a game", !Decide(exe, false, true, false));
 
                 // When the app is unknown, fullscreen alone is not enough.
@@ -2346,7 +2346,7 @@ IslandTabsRenderer.ComputeCurrentIslandGeometry(state, 520, out float dl, out fl
         // Brands, units, formats and short codes are not English words to translate.
         private static readonly HashSet<string> BrandOrData = new(StringComparer.OrdinalIgnoreCase)
         {
-            "OpenPixel", "GitHub", "Discord", "Freebuff", "Free Buff", "Opera", "Chrome", "Slack",
+            "RustPixel", "GitHub", "Discord", "Freebuff", "Free Buff", "Opera", "Chrome", "Slack",
             "PowerShell", "CMD", "WebView2", "Spotify", "YouTube", "Antigravity", "gemini", "RAM",
             "CPU", "GPU", "PNG", "JPG", "WebP", "BMP", "GIF", "PDF", "URL", "Wi-Fi", "Bluetooth",
             "PC", "AI", "ID", "OK", "min", "GB", "MB", "TB", "KB", "ms", "px", "Hz", "FPS",

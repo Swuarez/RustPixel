@@ -4,17 +4,17 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
-    // Optional Native Rust Accelerator Bridge (openpixel_native.dll)
+    // Optional Native Rust Accelerator Bridge (rustpixel_native.dll)
     // Automatically accelerates backdrop luminance sampling, frosted glass
     // 3-pass sliding-window Gaussian blur, and JSONL AI token scanning.
     // Falls back seamlessly to pure C# if the DLL is absent or disabled.
     // ========================================================================
     public static class RustNativeBridge
     {
-        private const string DllName = "openpixel_native.dll";
+        private const string DllName = "rustpixel_native.dll";
         private static readonly bool _available = ProbeAvailability();
 
         public static bool IsAvailable => _available;

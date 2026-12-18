@@ -2,12 +2,12 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // "Send to your phone" QR transfer popover card positioned beside the island.
@@ -325,7 +325,7 @@ namespace OpenPixel.UI
                 float ty = qrCard.Bottom + 16.0f;
                 if (_qrTab == 2)
                 {
-                    _renderer.DrawTextStr("Scan with your iPhone Camera to launch OpenPixel over Wi-Fi.",
+                    _renderer.DrawTextStr("Scan with your iPhone Camera to launch RustPixel over Wi-Fi.",
                         new RectangleF(20, ty, lw - 40, 36), 11.0f, true, textPrimary, noWrap: false);
                     ty += 38.0f;
                     int iosPort = _state.Settings.PcDeckPort > 0 ? _state.Settings.PcDeckPort : 47824;
@@ -355,7 +355,7 @@ namespace OpenPixel.UI
                 }
                 else if (isPairMode && _qrTab == 0)
                 {
-                    _renderer.DrawTextStr("Scan in OpenPixel Deck to link your phone to this Windows PC.",
+                    _renderer.DrawTextStr("Scan in RustPixel Deck to link your phone to this Windows PC.",
                         new RectangleF(20, ty, lw - 40, 36), 11.2f, true, textPrimary, noWrap: false);
                     ty += 40.0f;
                     string pCode = string.IsNullOrWhiteSpace(_state.ActivePairingCode) ? "------" : _state.ActivePairingCode;
@@ -383,7 +383,7 @@ namespace OpenPixel.UI
                     string shelfUrl = LocalNetworkServers.BuildShelfShareUrl(_state);
                     bool showAndroid = _qrTab == 1;
                     string headline = showAndroid
-                        ? "Scan with your phone's camera to install the OpenPixel Android app."
+                        ? "Scan with your phone's camera to install the RustPixel Android app."
                         : "Scan with your phone's camera to download PC files (no app needed).";
                     _renderer.DrawTextStr(headline, new RectangleF(20, ty, lw - 40, 36), 11.2f, true, textPrimary, noWrap: false);
                     ty += 38.0f;

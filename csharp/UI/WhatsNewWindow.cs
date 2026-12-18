@@ -3,15 +3,15 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     /// <summary>
-    /// Theme-matched "What's New" window shown automatically whenever OpenPixel updates
+    /// Theme-matched "What's New" window shown automatically whenever RustPixel updates
     /// to a new version. Displays the version badge at the top and the latest release notes.
     /// </summary>
     public sealed class WhatsNewWindow : Form
@@ -72,7 +72,7 @@ namespace OpenPixel.UI
             ShowInTaskbar = true;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Text = $"What's New in OpenPixel v{_version}";
+            Text = $"What's New in RustPixel v{_version}";
             Icon = BrandLogo.WindowIcon();
             KeyPreview = true;
 
@@ -94,7 +94,7 @@ namespace OpenPixel.UI
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "What's New in OpenPixel",
+            new GlassFormAccessibleObject(this, "What's New in RustPixel",
                 () => _renderer.HitRegions, () => _focusId, () => 1.0f, RequestKeyboardFocusFromAccessibility);
 
         private void RequestKeyboardFocusFromAccessibility(string id)
@@ -137,7 +137,7 @@ namespace OpenPixel.UI
             }
             if (_items.Count == 0)
             {
-                _items.Add(("Updated", $"OpenPixel v{_version} is installed and ready."));
+                _items.Add(("Updated", $"RustPixel v{_version} is installed and ready."));
             }
         }
 
@@ -335,7 +335,7 @@ namespace OpenPixel.UI
             _renderer.DrawTextStr("Got it", okBtn, 11.4f, true, ThemeSpec.AdaptiveInkForBackground(theme.Accent), hAlign: StringAlignment.Center);
             _renderer.AddHitRegion("wn-ok", okBtn, () => Close(), accessibleName: "Got it");
 
-            _renderer.DrawTextStr("Updated automatically · OpenPixel", new RectangleF(24, Height - 52, Width - 170, 22),
+            _renderer.DrawTextStr("Updated automatically · RustPixel", new RectangleF(24, Height - 52, Width - 170, 22),
                 9.8f, false, theme.TextMuted);
 
             if (_focusId.Length > 0)

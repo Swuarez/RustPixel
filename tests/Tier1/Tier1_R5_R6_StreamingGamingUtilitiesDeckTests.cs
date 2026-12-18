@@ -11,12 +11,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier1;
+namespace RustPixel.E2E.Tests.Tier1;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
 {
     private const uint WM_CLOSE = 0x0010;
@@ -34,7 +34,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
     private static async Task<bool> CloseGracefullyAsync(ProcessAndWindowDriver.GuiSession session, int timeoutMs = 4000)
     {
         var wins = session.GetOwnedWindows(visibleOnly: false);
-        var main = wins.FirstOrDefault(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase))
+        var main = wins.FirstOrDefault(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase))
                    ?? wins.FirstOrDefault();
         if (main != null)
         {
@@ -52,8 +52,8 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
 
     private static void SeedPairedDeviceToken(string token)
     {
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string path = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "paired_deck_devices.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string path = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "paired_deck_devices.json");
         var arr = new JsonArray
         {
             new JsonObject
@@ -149,7 +149,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
         SettingsJsonHelper.ResetToCleanSettings(o =>
         {
             o["BottomTaskbarEnabled"] = false;
-            o["TwitchChannel"] = "openpixel_live";
+            o["TwitchChannel"] = "rustpixel_live";
             o["YoutubeLiveId"] = "yt_live_abc123";
             o["StreamChatEnabled"] = true;
             o["ShowIslandChatPopups"] = true;
@@ -160,7 +160,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
         Assert.False(session.Process.HasExited);
         Assert.True(await CloseGracefullyAsync(session));
 
-        Assert.Equal("openpixel_live", SettingsJsonHelper.GetValue<string>("TwitchChannel"));
+        Assert.Equal("rustpixel_live", SettingsJsonHelper.GetValue<string>("TwitchChannel"));
         Assert.Equal("yt_live_abc123", SettingsJsonHelper.GetValue<string>("YoutubeLiveId"));
         Assert.True(SettingsJsonHelper.GetValue<bool>("StreamChatEnabled"));
         Assert.True(SettingsJsonHelper.GetValue<bool>("ShowIslandChatPopups"));
@@ -271,7 +271,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
             o["GameStripShowRam"] = true;
             o["GameStripShowTemps"] = false;
             o["GameStripShowNet"] = true;
-            o["GameRulesAllowList"] = new JsonArray("cs2.exe", "OpenPixelE2E_Game.exe");
+            o["GameRulesAllowList"] = new JsonArray("cs2.exe", "RustPixelE2E_Game.exe");
         });
 
         await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500);
@@ -279,7 +279,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
 
         var rules = SettingsJsonHelper.GetValue<List<string>>("GameRulesAllowList");
         Assert.NotNull(rules);
-        Assert.Contains("OpenPixelE2E_Game.exe", rules);
+        Assert.Contains("RustPixelE2E_Game.exe", rules);
         Assert.False(SettingsJsonHelper.GetValue<bool>("GameStripShowTemps"));
     }
 
@@ -291,11 +291,11 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
             o["BottomTaskbarEnabled"] = false;
             o["GameOverlayMasterEnabled"] = true;
             o["GameOverlayMode"] = 1;
-            o["GameRulesAllowList"] = new JsonArray("testhost.exe", "dotnet.exe", "OpenPixel.E2E.Tests.exe");
+            o["GameRulesAllowList"] = new JsonArray("testhost.exe", "dotnet.exe", "RustPixel.E2E.Tests.exe");
         });
 
         await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1600);
-        using var fs = ProcessAndWindowDriver.CreateDummyFullscreenWindow(title: "OpenPixelE2E_F22_Game");
+        using var fs = ProcessAndWindowDriver.CreateDummyFullscreenWindow(title: "RustPixelE2E_F22_Game");
         fs.BringToFront();
         await Task.Delay(700);
 
@@ -377,8 +377,8 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
     public async Task F23_03_RemindersPersistence_OnceDailyWeekdaysWeekly_SurviveRestart()
     {
         SettingsJsonHelper.ResetToCleanSettings(o => o["BottomTaskbarEnabled"] = false);
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string remPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "reminders.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string remPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "reminders.json");
         long futureUnix = DateTimeOffset.UtcNow.AddHours(6).ToUnixTimeMilliseconds();
 
         var reminders = new JsonArray
@@ -469,7 +469,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
     }
 
     // =========================================================================
-    // F24: Android Companion (OpenPixel Deck -> main.apk) — 7 Tests
+    // F24: Android Companion (RustPixel Deck -> main.apk) — 7 Tests
     // =========================================================================
 
     [Fact]
@@ -500,7 +500,7 @@ public sealed class Tier1_R5_R6_StreamingGamingUtilitiesDeckTests
         Assert.True(info.HasResourcesArsc, "APK missing resources.arsc");
         Assert.True(info.HasSignatureEntries, "APK missing META-INF signature entries");
         Assert.True(info.SignatureVerified, $"apksigner verify failed: {info.VerifyOutput}");
-        Assert.Equal("com.openpixel.deck", info.PackageName);
+        Assert.Equal("com.rustpixel.deck", info.PackageName);
         Assert.False(string.IsNullOrWhiteSpace(info.LaunchableActivity));
         Assert.Contains("android.permission.INTERNET", info.Permissions);
         Assert.Contains("android.permission.ACCESS_WIFI_STATE", info.Permissions);

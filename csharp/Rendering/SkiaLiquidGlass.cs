@@ -9,11 +9,11 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Services;
 using SkiaSharp;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     // ========================================================================
     // Fast, Lightweight SkiaSharp Backdrop Blur Engine (matching the reference design)
@@ -692,7 +692,7 @@ half4 main(float2 fragCoord) {
         private static Bitmap GetCachedWallpaperBitmap(Rectangle monitorBounds)
         {
             long now = Environment.TickCount64;
-            bool liveWpOn = OpenPixel.Core.GlobalAppState.Instance.Settings.LiveVideoWallpaperEnabled;
+            bool liveWpOn = RustPixel.Core.GlobalAppState.Instance.Settings.LiveVideoWallpaperEnabled;
             long checkIntervalMs = liveWpOn ? 1000 : 4000;
             lock (WallpaperSync)
             {
@@ -707,7 +707,7 @@ half4 main(float2 fragCoord) {
                 try
                 {
                     string path = "";
-                    // When OpenPlayer live video wallpaper is active, prefer its live GPU-captured frame
+                    // When RustPixelPlayer live video wallpaper is active, prefer its live GPU-captured frame
                     // so EVERY widget, the Notch, Settings, and Taskbar blur the real live video!
                     if (liveWpOn)
                     {
@@ -900,7 +900,7 @@ half4 main(float2 fragCoord) {
                 long now = Environment.TickCount64;
                 if (FreezeBackdropCapture)
                 {
-                    // Screenshot mode switches every OpenPixel window to WDA_NONE so
+                    // Screenshot mode switches every RustPixel window to WDA_NONE so
                     // the notch/widgets can be captured. A fresh screen capture here
                     // therefore also includes our own glass rims, which then bake a
                     // white edge into the backdrop. Reuse only the pre-freeze cache;
@@ -932,7 +932,7 @@ half4 main(float2 fragCoord) {
                 _lastRenderedPrintVersion = curPrintVer;
 
                 long tCapture = System.Diagnostics.Stopwatch.GetTimestamp();
-                bool selfCapturable = !OpenPixel.Services.WindowsSystemHooks.ShouldExcludeFromCapture(OpenPixel.Core.GlobalAppState.Instance);
+                bool selfCapturable = !RustPixel.Services.WindowsSystemHooks.ShouldExcludeFromCapture(RustPixel.Core.GlobalAppState.Instance);
                 ulong hash;
                 if (selfCapturable)
                 {
@@ -1181,7 +1181,7 @@ half4 main(float2 fragCoord) {
                 int capH = Math.Clamp((int)MathF.Round(targetZone.Height * _fastCaptureScale), 24, 720);
                 int totalPixels = capW * capH;
 
-                bool notchSelfCapturable = !OpenPixel.Services.WindowsSystemHooks.ShouldExcludeFromCapture(OpenPixel.Core.GlobalAppState.Instance);
+                bool notchSelfCapturable = !RustPixel.Services.WindowsSystemHooks.ShouldExcludeFromCapture(RustPixel.Core.GlobalAppState.Instance);
                 long capStart = Stopwatch.GetTimestamp();
                 ulong hash;
                 if (notchSelfCapturable)
@@ -1409,7 +1409,7 @@ half4 main(float2 fragCoord) {
                 }
 
                 long wpGen = System.Threading.Volatile.Read(ref _wallpaperGeneration);
-                bool openPlayerLive = OpenPixel.Core.GlobalAppState.Instance.Settings.LiveVideoWallpaperEnabled;
+                bool openPlayerLive = RustPixel.Core.GlobalAppState.Instance.Settings.LiveVideoWallpaperEnabled;
                 Rectangle liveWallRect = Rectangle.Empty;
                 IntPtr liveWallHwnd = openPlayerLive ? IntPtr.Zero : FindLiveWallpaperHwnd(screenRect, out liveWallRect);
                 long nowWidgetMs = Environment.TickCount64;
@@ -1441,7 +1441,7 @@ half4 main(float2 fragCoord) {
                 try
                 {
                     if (!EnsureCaptureBuffer(screenDc, capW, capH)) return false;
-                    // Prefer live video wallpaper (OpenPixel wallpaper process, Wallpaper Engine, Lively)
+                    // Prefer live video wallpaper (RustPixel wallpaper process, Wallpaper Engine, Lively)
                     // when active, falling back cleanly to the static desktop wallpaper.
                     captured = TryCropWallpaperToCapBits(screenRect, capW, capH);
                     if (liveWallHwnd != IntPtr.Zero)

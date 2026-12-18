@@ -12,9 +12,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Local-first AI assistant: discovers locally installed AI apps & CLIs
     // (Claude, ChatGPT/Codex, Gemini, Freebuff, Ollama) and restricts connections
@@ -29,7 +29,7 @@ namespace OpenPixel.Services
         private static HttpClient CreateClient()
         {
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
-            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "OpenPixel/" + AutoUpdater.CurrentVersion);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "RustPixel/" + AutoUpdater.CurrentVersion);
             return client;
         }
 
@@ -282,7 +282,7 @@ namespace OpenPixel.Services
                 byte[] bytes = ms.ToArray();
                 try
                 {
-                    tempPath = Path.Combine(Path.GetTempPath(), "openpixel_screen_vision.jpg");
+                    tempPath = Path.Combine(Path.GetTempPath(), "rustpixel_screen_vision.jpg");
                     File.WriteAllBytes(tempPath, bytes);
                 }
                 catch { tempPath = ""; }
@@ -703,7 +703,7 @@ namespace OpenPixel.Services
         }
 
         private const string SystemPrompt =
-            "You are OpenPixel's built-in assistant inside a compact Windows notch app. " +
+            "You are RustPixel's built-in assistant inside a compact Windows notch app. " +
             "Answer directly and concisely in plain text. Keep code short and complete. " +
             "When a screenshot of the user's screen is attached, use it as read-only visual context to answer their question — never attempt to control the computer.";
 

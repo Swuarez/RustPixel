@@ -7,12 +7,12 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // Desktop widget surface.
@@ -133,7 +133,7 @@ namespace OpenPixel.UI
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "OpenPixel desktop widget: " + AccessibleLabels.WidgetName(WidgetType.ToString()),
+            new GlassFormAccessibleObject(this, "RustPixel desktop widget: " + AccessibleLabels.WidgetName(WidgetType.ToString()),
                 () => _renderer.HitRegions, () => "", () => 1.0f);
 
         private static int BaseWidth(WidgetType t) => t switch
@@ -590,7 +590,7 @@ namespace OpenPixel.UI
                         _renderer.FillRoundedRect(box, cardR, bg);
                     }
                     _renderer.G.Clip = prevClip;
-                    // Crisp diagonal glass rim shine matching OpenPixel widgets
+                    // Crisp diagonal glass rim shine matching RustPixel widgets
                     Color rimTop = isLightSurface ? Color.FromArgb(56, 12, 12, 14) : Color.FromArgb(useGlass ? 92 : 64, 255, 255, 255);
                     Color rimBot = isLightSurface ? Color.FromArgb(20, 12, 12, 14) : Color.FromArgb(useGlass ? 32 : 20, 255, 255, 255);
                     using var rimGrad = new LinearGradientBrush(box, rimTop, rimBot, 45.0f);
@@ -1001,7 +1001,7 @@ namespace OpenPixel.UI
 
         private void DrawWorldClock(DateTime now, Color ink, Color muted)
         {
-            // Exact match to OpenPixel glass Clock widget: "2:54 PM | SAT" over "🌐 London   10:54 PM +8h"
+            // Exact match to RustPixel glass Clock widget: "2:54 PM | SAT" over "🌐 London   10:54 PM +8h"
             float k = ScalePercent * DpiK / 100.0f;
             float pad = 18.0f * k;
             Color roseAccent = Color.FromArgb(255, 232, 120, 152);
@@ -1041,7 +1041,7 @@ namespace OpenPixel.UI
 
         private void DrawCalendar(DateTime now, Color ink, Color muted, Color faint, Color accent)
         {
-            // Exact match to OpenPixel glass Today widget: "28 SAT/NOV" + "Week 48" + 7-day strip with vertical rose today pill
+            // Exact match to RustPixel glass Today widget: "28 SAT/NOV" + "Week 48" + 7-day strip with vertical rose today pill
             float k = ScalePercent * DpiK / 100.0f;
             float padX = 16.0f * k;
             float innerW = Width - padX * 2.0f;
@@ -1405,7 +1405,7 @@ namespace OpenPixel.UI
 
             if (!_state.FocusTimerRunning)
             {
-                // Stopped state: - and + minute adjustment pills matching live OpenPixel widget
+                // Stopped state: - and + minute adjustment pills matching live RustPixel widget
                 var minusRect = new RectangleF(playRect.Right + 8.0f * k, btnY + 1.0f * k, 28.0f * k, 28.0f * k);
                 _renderer.FillRoundedRect(minusRect, 9.0f * k, Color.FromArgb(30, ink.R, ink.G, ink.B));
                 _renderer.DrawTextStr("\u2212", minusRect, 13.0f * k, true, muted, hAlign: StringAlignment.Center);
@@ -1446,7 +1446,7 @@ namespace OpenPixel.UI
         // ------------------------------------------------------------------
         private void DrawPcStats(Color ink, Color muted, Color faint)
         {
-            // Exact match to OpenPixel glass Stats widget: Rose CPU, Purple GPU, Orange RAM sparklines + temps + network
+            // Exact match to RustPixel glass Stats widget: Rose CPU, Purple GPU, Orange RAM sparklines + temps + network
             float k = ScalePercent * DpiK / 100.0f;
             TelemetryHistory.Copy("cpu", _sparkCpu);
             TelemetryHistory.Copy("gpu", _sparkGpu);
@@ -1700,7 +1700,7 @@ namespace OpenPixel.UI
 
             float pad = 12.0f * k;
             string title = m.HasSession && !string.IsNullOrWhiteSpace(m.Title) ? m.Title : "Nothing Playing";
-            string artist = m.HasSession && !string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : "OpenPixel Music";
+            string artist = m.HasSession && !string.IsNullOrWhiteSpace(m.Artist) ? m.Artist : "RustPixel Music";
             _renderer.DrawTextStr(title, new RectangleF(pad, Height - 66.0f * k, Width - pad * 2.0f, 20.0f * k), 11.8f * k, true, Color.White);
             _renderer.DrawTextStr(artist, new RectangleF(pad, Height - 48.0f * k, Width - pad * 2.0f, 16.0f * k), 9.4f * k, false, Color.FromArgb(205, 232, 234, 242));
 
@@ -2801,7 +2801,7 @@ namespace OpenPixel.UI
     // ========================================================================
     // Custom Theme-Matching Right-Click Context Menu for Desktop Widgets
     // Replaces the legacy Windows ContextMenuStrip with a rounded glass/themed
-    // floating card matching the user's active OpenPixel ThemeSpec.
+    // floating card matching the user's active RustPixel ThemeSpec.
     // ========================================================================
     internal sealed class ThemedWidgetMenuForm : Form
     {

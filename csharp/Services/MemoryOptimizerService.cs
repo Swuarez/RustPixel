@@ -7,7 +7,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     public sealed class MemoryAppEntry
     {
@@ -226,7 +226,7 @@ namespace OpenPixel.Services
                         if (ProtectedProcesses.Contains(name)) continue;
                         long ws = p.WorkingSet64;
                         if (ws < 24L * 1024 * 1024) continue; // Skip tiny <24 MB helpers
-                        string display = p.Id == ownPid ? "OpenPixel" : FormatAppName(name);
+                        string display = p.Id == ownPid ? "RustPixel" : FormatAppName(name);
                         if (grouped.TryGetValue(display, out var cur))
                             grouped[display] = (cur.Bytes + ws, cur.Count + 1);
                         else
@@ -314,7 +314,7 @@ namespace OpenPixel.Services
                         try
                         {
                             if (p.Id <= 4) continue;
-                            string disp = p.Id == Environment.ProcessId ? "OpenPixel" : FormatAppName(p.ProcessName);
+                            string disp = p.Id == Environment.ProcessId ? "RustPixel" : FormatAppName(p.ProcessName);
                             if (string.Equals(disp, appDisplayName, StringComparison.OrdinalIgnoreCase))
                             {
                                 if (EmptyWorkingSet(p.Handle)) trimmed++;
@@ -353,7 +353,7 @@ namespace OpenPixel.Services
 
         /// <summary>
         /// Triggers a one-click elevated deep clean (Standby List, Modified Pages, System File Cache,
-        /// Combined Pages, Working Sets) via a short-lived elevated OpenPixel --clean-ram subprocess
+        /// Combined Pages, Working Sets) via a short-lived elevated RustPixel --clean-ram subprocess
         /// when not already running as admin.
         /// </summary>
         public static void DeepCleanElevatedAsync()
@@ -488,7 +488,7 @@ namespace OpenPixel.Services
                 try { NtSetSystemInformation(SystemRegistryReconciliationInformation, IntPtr.Zero, 0); } catch { }
             }
 
-            // Compact OpenPixel's own managed heap as well
+            // Compact RustPixel's own managed heap as well
             try { GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: true); } catch { }
 
             Thread.Sleep(100);

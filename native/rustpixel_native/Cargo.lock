@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "openpixel_native"
+name = "rustpixel_native"
 version = "0.1.0"

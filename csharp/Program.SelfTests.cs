@@ -10,13 +10,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
-using OpenPixel.UI;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
+using RustPixel.UI;
 
-namespace OpenPixel
+namespace RustPixel
 {
     internal static partial class Program
     {
@@ -240,12 +240,12 @@ namespace OpenPixel
             // Real decode, not a tautology: write a clip, decode it through the
             // same Media Foundation path the wallpaper uses and require a
             // coloured frame (RGB32, with an NV12 fallback).
-            string wallpaperClip = Path.Combine(Path.GetTempPath(), "openpixel-wallpaper-selftest.avi");
+            string wallpaperClip = Path.Combine(Path.GetTempPath(), "rustpixel-wallpaper-selftest.avi");
             bool videoDecoded = VideoTestClip.Run(wallpaperClip, generateClip: true, verbose: false) == 0;
             Check("Live Video Wallpaper decodes a real clip and presents a coloured frame",
                   videoDecoded);
 
-            // The engine hosts the wallpaper in a separate OpenPlayer process, and the
+            // The engine hosts the wallpaper in a separate RustPixelPlayer process, and the
             // desktop window itself is LiveVideoWallpaperForm. Create, show and dispose
             // that window here so the real attach/dispose path runs in this process.
             bool wallpaperCreated = false;
@@ -324,9 +324,9 @@ namespace OpenPixel
             Check("WinRT SMTC & LRCLIB LRC Parser: Parses [mm:ss.xx] timestamps in order",
                   parsedLrc.Count == 2 && Math.Abs(parsedLrc[0].TimestampSec - 12.5) < 0.01 && parsedLrc[1].Text == "Second line");
 
-            Check("Privacy Sensors: Filter ignores svchost.exe and OpenPixel.exe",
+            Check("Privacy Sensors: Filter ignores svchost.exe and RustPixel.exe",
                   !string.Equals(state.Sensors.MicAppName, "svchost.exe", StringComparison.OrdinalIgnoreCase) &&
-                  !string.Equals(state.Sensors.MicAppName, "OpenPixel.exe", StringComparison.OrdinalIgnoreCase));
+                  !string.Equals(state.Sensors.MicAppName, "RustPixel.exe", StringComparison.OrdinalIgnoreCase));
 
             // Test Free Buff JSON status parsing, Antigravity detection/pruning & API nudges
             // A nudge is a transition, so the agent must be Working first, exactly as a
@@ -360,7 +360,7 @@ namespace OpenPixel
                   freeBuffOk && prunedExitedOk && fbJsonOk && fbPrunedOk);
 
             // Test File Shelf 12-file drop-order cap & real FileSize
-            string shelfTmpDir = Path.Combine(Path.GetTempPath(), "openpixel-selftest-shelf");
+            string shelfTmpDir = Path.Combine(Path.GetTempPath(), "rustpixel-selftest-shelf");
             Directory.CreateDirectory(shelfTmpDir);
             var samplePaths = new List<string>();
             for (int fIdx = 0; fIdx < 14; ++fIdx)
@@ -484,10 +484,10 @@ namespace OpenPixel
                 state.Settings.PcDeckTlsPort = savedDeckTlsPort;
 
                 // Window identity: Task Manager, file properties and the tray all read
-            // these strings, so they must say OpenPixel rather than a fallback.
+            // these strings, so they must say RustPixel rather than a fallback.
             var versionInfo = FileVersionInfo.GetVersionInfo(Application.ExecutablePath);
-            Check("Executable identifies itself as OpenPixel in Task Manager (FileDescription + ProductName)",
-                  versionInfo.FileDescription == "OpenPixel" && versionInfo.ProductName == "OpenPixel");
+            Check("Executable identifies itself as RustPixel in Task Manager (FileDescription + ProductName)",
+                  versionInfo.FileDescription == "RustPixel" && versionInfo.ProductName == "RustPixel");
 
             // Embedded web view (WebView2) actually ships with the app.
             bool webViewShipped = typeof(Microsoft.Web.WebView2.WinForms.WebView2).Assembly.GetName().Name
@@ -522,7 +522,7 @@ namespace OpenPixel
             }
 
             // 5. Closeable Spacious 13-Category Settings Window & Memory Footprint
-                Check("Settings contains all OpenPixel categories (General..About)",
+                Check("Settings contains all RustPixel categories (General..About)",
                       Enum.GetValues(typeof(SettingsCategory)).Length >= 13);
             using (var settingsWnd = new SettingsWindow(state, null))
             {
@@ -679,7 +679,7 @@ namespace OpenPixel
             bool loadOk = ConfigManager.Load(state);
             bool valuesOk = Math.Abs(state.Settings.GlassBlurRadius - 27.0f) < 0.01f &&
                             Math.Abs(state.Settings.TextScale - 1.12f) < 0.01f;
-            Check("100% Local Atomic JSON Config Persistence (%LOCALAPPDATA%\\OpenPixel\\settings.json)", saveOk && loadOk && valuesOk);
+            Check("100% Local Atomic JSON Config Persistence (%LOCALAPPDATA%\\RustPixel\\settings.json)", saveOk && loadOk && valuesOk);
 
             // Every language draws the island, the taskbar, the toast and both menus.
             // English is the baseline: a string that already clips in English is a layout
@@ -728,7 +728,7 @@ namespace OpenPixel
                 cs.IdleNotchWidthPercent = 120.0f;
                 cs.Theme = SurfaceTheme.Sakura;
                 cs.GlassBlurRadius = 31.0f;
-                cs.ProgressBar = (OpenPixel.Core.ProgressBarStyle)1;
+                cs.ProgressBar = (RustPixel.Core.ProgressBarStyle)1;
                 cs.Visualizer = (VisualizerStyle)1;
                 cs.CardBackground = (CardBackgroundMode)1;
                 cs.FontIndex = 2;
@@ -888,7 +888,7 @@ namespace OpenPixel
                     {
                         // A reload above may have replaced the settings object.
                         string want = Configs.Export(state.Settings);
-                        Clipboard.SetText("openpixel-self-test-placeholder");
+                        Clipboard.SetText("rustpixel-self-test-placeholder");
                         using var cfgWnd = new SettingsWindow(state, null);
                         state.SettingsSearchQuery = "";
                         state.ActiveSettingsCat = SettingsCategory.Configs;
@@ -922,7 +922,7 @@ namespace OpenPixel
                         var otherProfiles = new List<ConfigProfile>(state.Settings.Profiles);
                         state.Settings.Profiles.Clear();
                         if (made != null) state.Settings.Profiles.Add(made);
-                        Clipboard.SetText("openpixel-row-placeholder");
+                        Clipboard.SetText("rustpixel-row-placeholder");
                         rowCopyOk = Press("btn-Copy") && (Clipboard.GetText() ?? "") == (made?.Data ?? "-");
                         state.Settings.Profiles.Clear();
                         state.Settings.Profiles.AddRange(otherProfiles);
@@ -1068,11 +1068,11 @@ namespace OpenPixel
             // SHA-256 digest GitHub publishes for the release asset, and only
             // HTTPS URLs on GitHub hosts can be downloaded.
             {
-                string probeDir = Path.Combine(Path.GetTempPath(), "openpixel-selftest-update-" + Guid.NewGuid().ToString("N"));
+                string probeDir = Path.Combine(Path.GetTempPath(), "rustpixel-selftest-update-" + Guid.NewGuid().ToString("N"));
                 try
                 {
                     Directory.CreateDirectory(probeDir);
-                    byte[] payload = Encoding.UTF8.GetBytes("openpixel-update-safety-test-payload\n");
+                    byte[] payload = Encoding.UTF8.GetBytes("rustpixel-update-safety-test-payload\n");
                     string payloadPath = Path.Combine(probeDir, "update.bin");
                     File.WriteAllBytes(payloadPath, payload);
                     string expectedHex = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant();
@@ -1087,15 +1087,15 @@ namespace OpenPixel
                     Check("Update safety: sha256 asset digests parse and malformed digests are rejected",
                           parsedGood && parsedBad);
 
-                    bool urlGood = UpdateVerification.IsAllowedDownloadUrl("https://github.com/Swuarez/OpenPixel/releases/download/v1/openpixel.exe") &&
+                    bool urlGood = UpdateVerification.IsAllowedDownloadUrl("https://github.com/Swuarez/RustPixel/releases/download/v1/rustpixel.exe") &&
                                    UpdateVerification.IsAllowedDownloadUrl("https://release-assets.githubusercontent.com/github-production-release-asset/file") &&
                                    UpdateVerification.IsAllowedDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset/file");
-                    bool urlBad = !UpdateVerification.IsAllowedDownloadUrl("http://github.com/Swuarez/OpenPixel/releases/download/v1/openpixel.exe") &&
-                                  !UpdateVerification.IsAllowedDownloadUrl("https://evil.example/openpixel.exe") &&
-                                  !UpdateVerification.IsAllowedDownloadUrl("https://github.com.evil.example/openpixel.exe") &&
-                                  !UpdateVerification.IsAllowedDownloadUrl("https://evilgithubusercontent.com/openpixel.exe") &&
-                                  !UpdateVerification.IsAllowedDownloadUrl("https://github.com:8443/openpixel.exe") &&
-                                  !UpdateVerification.IsAllowedDownloadUrl("https://user@github.com/openpixel.exe");
+                    bool urlBad = !UpdateVerification.IsAllowedDownloadUrl("http://github.com/Swuarez/RustPixel/releases/download/v1/rustpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://evil.example/rustpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://github.com.evil.example/rustpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://evilgithubusercontent.com/rustpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://github.com:8443/rustpixel.exe") &&
+                                  !UpdateVerification.IsAllowedDownloadUrl("https://user@github.com/rustpixel.exe");
                     Check("Update safety: downloads are limited to HTTPS GitHub hosts", urlGood && urlBad);
 
                     bool hashOk = string.Equals(UpdateVerification.ComputeSha256Hex(payloadPath), expectedHex, StringComparison.OrdinalIgnoreCase);
@@ -1127,8 +1127,8 @@ namespace OpenPixel
             // asset carries its published SHA-256 digest into the updater.
             {
                 bool forkSource = string.Equals(AutoUpdater.RepoOwner, "Swuarez", StringComparison.OrdinalIgnoreCase) &&
-                                  string.Equals(AutoUpdater.RepoName, "OpenPixel", StringComparison.OrdinalIgnoreCase);
-                Check("Update safety: releases come from the Swuarez/OpenPixel fork, not upstream", forkSource);
+                                  string.Equals(AutoUpdater.RepoName, "RustPixel", StringComparison.OrdinalIgnoreCase);
+                Check("Update safety: releases come from the Swuarez/RustPixel fork, not upstream", forkSource);
 
                 string hexA = new string('a', 64);
                 string hexB = new string('B', 64);
@@ -1137,20 +1137,20 @@ namespace OpenPixel
                     "[" +
                     "{\"tag_name\":\"v0.9.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-17T10:00:00Z\",\"body\":\"Notes\"," +
                     "\"assets\":[" +
-                    "{\"name\":\"main.apk\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.9.0/main.apk\",\"size\":123,\"digest\":\"sha256:" + hexA + "\"}," +
-                    "{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.9.0/openpixel.exe\",\"size\":456,\"digest\":\"sha256:" + hexB + "\"}" +
+                    "{\"name\":\"main.apk\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.9.0/main.apk\",\"size\":123,\"digest\":\"sha256:" + hexA + "\"}," +
+                    "{\"name\":\"rustpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.9.0/rustpixel.exe\",\"size\":456,\"digest\":\"sha256:" + hexB + "\"}" +
                     "]}," +
-                    "{\"tag_name\":\"v0.8.0\",\"draft\":true,\"prerelease\":false,\"assets\":[{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.8.0/openpixel.exe\",\"size\":10,\"digest\":\"sha256:" + hexA + "\"}]}," +
-                    "{\"tag_name\":\"v0.7.0\",\"draft\":false,\"prerelease\":true,\"assets\":[{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.7.0/openpixel.exe\",\"size\":10,\"digest\":\"sha256:" + hexA + "\"}]}," +
+                    "{\"tag_name\":\"v0.8.0\",\"draft\":true,\"prerelease\":false,\"assets\":[{\"name\":\"rustpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.8.0/rustpixel.exe\",\"size\":10,\"digest\":\"sha256:" + hexA + "\"}]}," +
+                    "{\"tag_name\":\"v0.7.0\",\"draft\":false,\"prerelease\":true,\"assets\":[{\"name\":\"rustpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.7.0/rustpixel.exe\",\"size\":10,\"digest\":\"sha256:" + hexA + "\"}]}," +
                     "{\"tag_name\":\"v0.6.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-01T10:00:00Z\",\"body\":\"\"," +
                     "\"assets\":[" +
-                    "{\"name\":\"openpixel.zip\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.6.0/openpixel.zip\",\"size\":789,\"digest\":\"sha256:" + hexC + "\"}," +
-                    "{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.6.0/openpixel.exe\",\"size\":790,\"digest\":\"sha256:" + hexA + "\"}" +
+                    "{\"name\":\"rustpixel.zip\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.6.0/rustpixel.zip\",\"size\":789,\"digest\":\"sha256:" + hexC + "\"}," +
+                    "{\"name\":\"rustpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.6.0/rustpixel.exe\",\"size\":790,\"digest\":\"sha256:" + hexA + "\"}" +
                     "]}," +
                     "{\"tag_name\":\"v0.5.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-01T10:00:00Z\",\"body\":\"\"," +
                     "\"assets\":[" +
-                    "{\"name\":\"openpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.5.0/openpixel.exe\",\"size\":999,\"digest\":\"sha256:short\"}," +
-                    "{\"name\":\"main.apk\",\"browser_download_url\":\"https://github.com/Swuarez/OpenPixel/releases/download/v0.5.0/main.apk\",\"size\":5,\"digest\":\"sha256:" + hexA + "\"}" +
+                    "{\"name\":\"rustpixel.exe\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.5.0/rustpixel.exe\",\"size\":999,\"digest\":\"sha256:short\"}," +
+                    "{\"name\":\"main.apk\",\"browser_download_url\":\"https://github.com/Swuarez/RustPixel/releases/download/v0.5.0/main.apk\",\"size\":5,\"digest\":\"sha256:" + hexA + "\"}" +
                     "]}" +
                     "]";
                 var parsedReleases = AutoUpdater.ParseReleasesJson(releasesJson);
@@ -1167,7 +1167,7 @@ namespace OpenPixel
 
                 string first = parsedReleases != null && parsedReleases.Count > 0 ? parsedReleases[0].Sha256 : "";
                 long firstSize = parsedReleases != null && parsedReleases.Count > 0 ? parsedReleases[0].SizeBytes : 0;
-                bool verified = UpdateVerification.VerifyFile(Path.Combine(Path.GetTempPath(), "openpixel-selftest-update-missing.bin"),
+                bool verified = UpdateVerification.VerifyFile(Path.Combine(Path.GetTempPath(), "rustpixel-selftest-update-missing.bin"),
                                                               firstSize, first, out _) == false;
                 Check("Update safety: a missing update file never passes digest verification", verified);
 
@@ -1353,7 +1353,7 @@ namespace OpenPixel
                 {
                     string label = item.Text ?? "";
                     if (label.IndexOf("GitHub", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        label.IndexOf("Star OpenPixel", StringComparison.OrdinalIgnoreCase) >= 0)
+                        label.IndexOf("Star RustPixel", StringComparison.OrdinalIgnoreCase) >= 0)
                         hasGitHubAd = true;
                 }
                 Check("Tray menu: no GitHub star advertisement", !hasGitHubAd);

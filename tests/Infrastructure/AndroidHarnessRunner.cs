@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace OpenPixel.E2E.Tests.Infrastructure;
+namespace RustPixel.E2E.Tests.Infrastructure;
 
 public sealed record ApkInspectionResult(
     string ApkPath,
@@ -95,7 +95,7 @@ public static class AndroidHarnessRunner
         {
             Path.Combine(TestWorkspace.AppDirectory, "main.apk"),
             Path.Combine(TestWorkspace.AppDirectory, "build", "main.apk"),
-            Path.Combine(TestWorkspace.AppDirectory, "build", "OpenPixelDeck-debug.apk")
+            Path.Combine(TestWorkspace.AppDirectory, "build", "RustPixelDeck-debug.apk")
         };
         return candidates.FirstOrDefault(File.Exists);
     }
@@ -190,14 +190,14 @@ public static class AndroidHarnessRunner
             EmitAndroidShimClasses(srcDir);
 
             string harnessDir = Path.Combine(TestWorkspace.RepoRoot, "tests", "android-harness");
-            CopyIntoPackageTree(Path.Combine(harnessDir, "AndroidTestShim.java"), srcDir, "com/openpixel/deck/harness");
-            CopyIntoPackageTree(Path.Combine(harnessDir, "OpenPixelDeckProtocolTests.java"), srcDir, "com/openpixel/deck/harness");
+            CopyIntoPackageTree(Path.Combine(harnessDir, "AndroidTestShim.java"), srcDir, "com/rustpixel/deck/harness");
+            CopyIntoPackageTree(Path.Combine(harnessDir, "RustPixelDeckProtocolTests.java"), srcDir, "com/rustpixel/deck/harness");
 
-            string appJavaBase = Path.Combine(TestWorkspace.AppDirectory, "app", "src", "main", "java", "com", "openpixel", "deck");
-            CopyIntoPackageTree(Path.Combine(appJavaBase, "network", "WakeOnLanSender.java"), srcDir, "com/openpixel/deck/network");
-            CopyIntoPackageTree(Path.Combine(appJavaBase, "qr", "PairingUriParser.java"), srcDir, "com/openpixel/deck/qr");
-            CopyIntoPackageTree(Path.Combine(appJavaBase, "security", "SecurePairingStore.java"), srcDir, "com/openpixel/deck/security");
-            CopyIntoPackageTree(Path.Combine(appJavaBase, "security", "PinnedDeckClient.java"), srcDir, "com/openpixel/deck/security");
+            string appJavaBase = Path.Combine(TestWorkspace.AppDirectory, "app", "src", "main", "java", "com", "rustpixel", "deck");
+            CopyIntoPackageTree(Path.Combine(appJavaBase, "network", "WakeOnLanSender.java"), srcDir, "com/rustpixel/deck/network");
+            CopyIntoPackageTree(Path.Combine(appJavaBase, "qr", "PairingUriParser.java"), srcDir, "com/rustpixel/deck/qr");
+            CopyIntoPackageTree(Path.Combine(appJavaBase, "security", "SecurePairingStore.java"), srcDir, "com/rustpixel/deck/security");
+            CopyIntoPackageTree(Path.Combine(appJavaBase, "security", "PinnedDeckClient.java"), srcDir, "com/rustpixel/deck/security");
 
             string[] javaSources = Directory.EnumerateFiles(srcDir, "*.java", SearchOption.AllDirectories)
                 .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
@@ -230,7 +230,7 @@ public static class AndroidHarnessRunner
             string filterArg = string.IsNullOrWhiteSpace(filterTestMethod) ? string.Empty : $" \"{filterTestMethod}\"";
             CliExecutionResult runRes = await ProcessAndWindowDriver.RunProcessAsync(
                 JavaPath,
-                $"-cp \"{classesDir}\" com.openpixel.deck.harness.OpenPixelDeckProtocolTests{filterArg}",
+                $"-cp \"{classesDir}\" com.rustpixel.deck.harness.RustPixelDeckProtocolTests{filterArg}",
                 timeoutMs,
                 tempRoot).ConfigureAwait(false);
 
@@ -307,7 +307,7 @@ public static class AndroidHarnessRunner
         WriteJava("android/content/Context.java", """
             package android.content;
             import android.net.wifi.WifiManager;
-            import com.openpixel.deck.harness.AndroidTestShim;
+            import com.rustpixel.deck.harness.AndroidTestShim;
             import java.util.Map;
             public class Context {
                 public static final int MODE_PRIVATE = 0;
@@ -346,7 +346,7 @@ public static class AndroidHarnessRunner
 
         WriteJava("android/net/wifi/WifiInfo.java", """
             package android.net.wifi;
-            import com.openpixel.deck.harness.AndroidTestShim;
+            import com.rustpixel.deck.harness.AndroidTestShim;
             public class WifiInfo {
                 public int getIpAddress() {
                     return AndroidTestShim.getLocalIpv4LittleEndian();
@@ -397,7 +397,7 @@ public static class AndroidHarnessRunner
         WriteJava("android/os/Build.java", """
             package android.os;
             public class Build {
-                public static String MODEL = "OpenPixelE2E-Android";
+                public static String MODEL = "RustPixelE2E-Android";
                 public static class VERSION {
                     public static String RELEASE = "15";
                 }
@@ -441,7 +441,7 @@ public static class AndroidHarnessRunner
 
         WriteJava("android/util/Base64.java", """
             package android.util;
-            import com.openpixel.deck.harness.AndroidTestShim;
+            import com.rustpixel.deck.harness.AndroidTestShim;
             public final class Base64 {
                 public static final int DEFAULT = 0;
                 public static final int NO_WRAP = 2;
@@ -464,7 +464,7 @@ public static class AndroidHarnessRunner
 
         WriteJava("org/json/JSONObject.java", """
             package org.json;
-            import com.openpixel.deck.harness.AndroidTestShim;
+            import com.rustpixel.deck.harness.AndroidTestShim;
             import java.util.LinkedHashMap;
             import java.util.List;
             import java.util.Map;
@@ -529,7 +529,7 @@ public static class AndroidHarnessRunner
 
         WriteJava("org/json/JSONArray.java", """
             package org.json;
-            import com.openpixel.deck.harness.AndroidTestShim;
+            import com.rustpixel.deck.harness.AndroidTestShim;
             import java.util.ArrayList;
             import java.util.List;
             import java.util.Map;

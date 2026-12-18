@@ -18,8 +18,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 using Windows.ApplicationModel;
 using Windows.Devices.Radios;
 using Windows.Graphics.Imaging;
@@ -27,7 +27,7 @@ using Windows.Media.Control;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Direct CoreAudio COM Interop (Callbacks, NotificationClient, Meter, Multi-Mic)

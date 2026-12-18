@@ -4,9 +4,9 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // A small local shell. Each command runs in its own short-lived process with
     // redirected stdio, so a hung command can be timed out and never freezes the

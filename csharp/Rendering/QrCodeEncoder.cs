@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     public sealed class QrMatrix
     {

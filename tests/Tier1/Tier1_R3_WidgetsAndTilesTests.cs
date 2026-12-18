@@ -6,12 +6,12 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier1;
+namespace RustPixel.E2E.Tests.Tier1;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier1_R3_WidgetsAndTilesTests
 {
     private readonly E2ETestSessionFixture _fixture;
@@ -304,6 +304,6 @@ public sealed class Tier1_R3_WidgetsAndTilesTests
         HttpCallResult root = await client.GetLoopbackRootAsync();
         Assert.Equal(200, root.StatusCode);
         Assert.Contains("\"loopback\":true", root.Body);
-        Assert.Contains("OpenPixel", root.Body);
+        Assert.Contains("RustPixel", root.Body);
     }
 }

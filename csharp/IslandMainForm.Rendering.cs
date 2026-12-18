@@ -10,13 +10,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
-using OpenPixel.UI;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
+using RustPixel.UI;
 
-namespace OpenPixel
+namespace RustPixel
 {
     public sealed partial class IslandMainForm : Form
     {
@@ -728,7 +728,7 @@ int wantedInterval = needsHighHz
             })
             {
                 IsBackground = true,
-                Name = "OpenPixelVsyncPump",
+                Name = "RustPixelVsyncPump",
                 Priority = ThreadPriority.Normal
             };
             _vsyncThread.Start();

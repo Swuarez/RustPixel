@@ -6,9 +6,9 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Reads local Claude Code and Codex CLI session logs. No account token is
     // scraped; this is the same token accounting the CLIs already write to disk.
@@ -21,7 +21,7 @@ namespace OpenPixel.Services
 
         private static string GetCachePath() => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OpenPixel", "ai_usage_cache.json");
+            "RustPixel", "ai_usage_cache.json");
 
         private sealed class CachedUsageDto
         {
@@ -649,7 +649,7 @@ namespace OpenPixel.Services
 
                 using var req = new HttpRequestMessage(HttpMethod.Post, "https://www.codebuff.com/api/v1/usage");
                 req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
-                req.Content = new StringContent("{\"fingerprintId\":\"openpixel-usage\"}", System.Text.Encoding.UTF8, "application/json");
+                req.Content = new StringContent("{\"fingerprintId\":\"rustpixel-usage\"}", System.Text.Encoding.UTF8, "application/json");
                 using var res = await Http.SendAsync(req).ConfigureAwait(false);
                 if (!res.IsSuccessStatusCode) return;
 

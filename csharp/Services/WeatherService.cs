@@ -3,9 +3,9 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     /// <summary>
     /// Fetches real live weather for the user's current location (or configured WeatherCity)

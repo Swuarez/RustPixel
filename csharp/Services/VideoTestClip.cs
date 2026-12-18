@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // Video wallpaper round-trip verification.
@@ -23,7 +23,7 @@ namespace OpenPixel.Services
 
         public static int Run(string path, bool generateClip = true, bool verbose = true)
         {
-            path ??= Path.Combine(Path.GetTempPath(), "openpixel-video-test.avi");
+            path ??= Path.Combine(Path.GetTempPath(), "rustpixel-video-test.avi");
             if (generateClip)
             {
                 try

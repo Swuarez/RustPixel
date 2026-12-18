@@ -1,9 +1,9 @@
-package com.openpixel.deck.harness;
+package com.rustpixel.deck.harness;
 
 import android.content.Context;
-import com.openpixel.deck.network.WakeOnLanSender;
-import com.openpixel.deck.security.PinnedDeckClient;
-import com.openpixel.deck.security.SecurePairingStore;
+import com.rustpixel.deck.network.WakeOnLanSender;
+import com.rustpixel.deck.security.PinnedDeckClient;
+import com.rustpixel.deck.security.SecurePairingStore;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -31,10 +31,10 @@ import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
 
 /**
- * Real JVM unit and protocol tests exercising OpenPixel Deck Java classes.
+ * Real JVM unit and protocol tests exercising RustPixel Deck Java classes.
  * Outputs deterministic [PASS] / [FAIL] lines for AndroidHarnessRunner.
  */
-public final class OpenPixelDeckProtocolTests {
+public final class RustPixelDeckProtocolTests {
     private static final List<String> PASSED = new ArrayList<>();
     private static final List<String> FAILED = new ArrayList<>();
 
@@ -42,14 +42,14 @@ public final class OpenPixelDeckProtocolTests {
         AndroidTestShim.ensureInitialized();
         String filter = (args != null && args.length > 0 && !args[0].isBlank()) ? args[0].trim() : null;
 
-        runTest("testWakeOnLanValidAndInvalidMacs", filter, OpenPixelDeckProtocolTests::testWakeOnLanValidAndInvalidMacs);
-        runTest("testWakeOnLanMagicPacketLayoutBytes", filter, OpenPixelDeckProtocolTests::testWakeOnLanMagicPacketLayoutBytes);
-        runTest("testQrUriParsing", filter, OpenPixelDeckProtocolTests::testQrUriParsing);
-        runTest("testQrUriParsingRejectsMalformedAndUnsupportedSchemes", filter, OpenPixelDeckProtocolTests::testQrUriParsingRejectsMalformedAndUnsupportedSchemes);
-        runTest("testUdpDiscoveryJsonParsingRequiredFields", filter, OpenPixelDeckProtocolTests::testUdpDiscoveryJsonParsingRequiredFields);
-        runTest("testSecurePairingStoreEncryptsPersistsAndClearsOnRemoval", filter, OpenPixelDeckProtocolTests::testSecurePairingStoreEncryptsPersistsAndClearsOnRemoval);
-        runTest("testPinnedDeckClientPairFetchAndPinningMismatchRejection", filter, OpenPixelDeckProtocolTests::testPinnedDeckClientPairFetchAndPinningMismatchRejection);
-        runTest("testPinnedDeckClientSubnetRediscoveryUpdatesIp", filter, OpenPixelDeckProtocolTests::testPinnedDeckClientSubnetRediscoveryUpdatesIp);
+        runTest("testWakeOnLanValidAndInvalidMacs", filter, RustPixelDeckProtocolTests::testWakeOnLanValidAndInvalidMacs);
+        runTest("testWakeOnLanMagicPacketLayoutBytes", filter, RustPixelDeckProtocolTests::testWakeOnLanMagicPacketLayoutBytes);
+        runTest("testQrUriParsing", filter, RustPixelDeckProtocolTests::testQrUriParsing);
+        runTest("testQrUriParsingRejectsMalformedAndUnsupportedSchemes", filter, RustPixelDeckProtocolTests::testQrUriParsingRejectsMalformedAndUnsupportedSchemes);
+        runTest("testUdpDiscoveryJsonParsingRequiredFields", filter, RustPixelDeckProtocolTests::testUdpDiscoveryJsonParsingRequiredFields);
+        runTest("testSecurePairingStoreEncryptsPersistsAndClearsOnRemoval", filter, RustPixelDeckProtocolTests::testSecurePairingStoreEncryptsPersistsAndClearsOnRemoval);
+        runTest("testPinnedDeckClientPairFetchAndPinningMismatchRejection", filter, RustPixelDeckProtocolTests::testPinnedDeckClientPairFetchAndPinningMismatchRejection);
+        runTest("testPinnedDeckClientSubnetRediscoveryUpdatesIp", filter, RustPixelDeckProtocolTests::testPinnedDeckClientSubnetRediscoveryUpdatesIp);
 
         System.out.println("SUMMARY: " + PASSED.size() + " passed, " + FAILED.size() + " failed");
         if (!FAILED.isEmpty() || PASSED.isEmpty()) {
@@ -310,7 +310,7 @@ public final class OpenPixelDeckProtocolTests {
                     "-keystore", p12.toString(),
                     "-storepass", "testpass",
                     "-keypass", "testpass",
-                    "-dname", "CN=127.0.0.1,O=OpenPixelTest"
+                    "-dname", "CN=127.0.0.1,O=RustPixelTest"
             );
             pb.redirectErrorStream(true);
             Process p = pb.start();

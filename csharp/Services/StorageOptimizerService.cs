@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     public sealed class StorageSnapshot
     {

@@ -8,12 +8,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier4;
+namespace RustPixel.E2E.Tests.Tier4;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier4_RealWorldScenarioTests
 {
     private readonly E2ETestSessionFixture _fixture;
@@ -38,7 +38,7 @@ public sealed class Tier4_RealWorldScenarioTests
     {
         foreach (string name in new[] { "clipboard_pins.json", "reminders.json", "paired_deck_devices.json", "desktop_widgets.json" })
         {
-            string p = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, name);
+            string p = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, name);
             try { if (File.Exists(p)) File.Delete(p); } catch { }
         }
     }
@@ -57,7 +57,7 @@ public sealed class Tier4_RealWorldScenarioTests
 
             using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2200, readinessTimeoutMs: 10000);
             Assert.True(ProcessAndWindowDriver.IsProcessDpiAware(session.Pid),
-                "Fresh launch OpenPixel.exe must be DPI-aware (PerMonitorV2 / System DPI aware).");
+                "Fresh launch RustPixel.exe must be DPI-aware (PerMonitorV2 / System DPI aware).");
 
             IReadOnlyList<WindowSnapshot> visibleWindows = await session.WaitForVisibleWindowsAsync(minCount: 1, timeoutMs: 8000);
             Assert.NotEmpty(visibleWindows);
@@ -78,7 +78,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             ProcessAndWindowDriver.RestoreWindowsNativeTaskbar();
             CleanupSidecarFiles();
         }
@@ -90,8 +90,8 @@ public sealed class Tier4_RealWorldScenarioTests
     {
         try
         {
-            Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-            string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
+            Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+            string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
             const string pinnedSnippet = "git rebase --onto main HEAD~3";
             File.WriteAllText(pinsPath, JsonSerializer.Serialize(new[]
             {
@@ -130,7 +130,7 @@ public sealed class Tier4_RealWorldScenarioTests
             Assert.Equal(200, (await client.SendTileAsync("ci_build", "Dotnet Build", "PASS", "0 errors, 0 warnings")).StatusCode);
             Assert.Equal(200, (await client.SendAgentAsync("Free Buff", "Almost done", "Finalizing tests", progress: 92, almostDone: true)).StatusCode);
             Assert.Equal(200, (await client.SendAgentAsync("Free Buff", "Needs input", "Approve PR merge?", progress: 98, almostDone: true, needsInput: true)).StatusCode);
-            Assert.Equal(200, (await client.SendNotifyAsync("Build Succeeded", "All checks green", "OpenPixel CI")).StatusCode);
+            Assert.Equal(200, (await client.SendNotifyAsync("Build Succeeded", "All checks green", "RustPixel CI")).StatusCode);
 
             await Task.Delay(350);
             Assert.False(session.Process.HasExited);
@@ -138,7 +138,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             CleanupSidecarFiles();
         }
     }
@@ -164,7 +164,7 @@ public sealed class Tier4_RealWorldScenarioTests
             using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2200, readinessTimeoutMs: 10000);
             await session.WaitForVisibleWindowsAsync(minCount: 1, timeoutMs: 8000);
 
-            using (var game = ProcessAndWindowDriver.CreateDummyFullscreenWindow("OpenPixel_Scenario3_Game"))
+            using (var game = ProcessAndWindowDriver.CreateDummyFullscreenWindow("RustPixel_Scenario3_Game"))
             {
                 game.BringToFront();
                 await Task.Delay(600);
@@ -192,7 +192,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             ProcessAndWindowDriver.RestoreWindowsNativeTaskbar();
         }
     }
@@ -238,7 +238,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
         }
     }
 
@@ -268,7 +268,7 @@ public sealed class Tier4_RealWorldScenarioTests
             using (var s1 = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1800, readinessTimeoutMs: 10000))
             {
                 await s1.WaitForVisibleWindowsAsync(minCount: 1, timeoutMs: 8000);
-                using var normal = ProcessAndWindowDriver.CreateDummyNormalWindow(new Rectangle(100, 100, 600, 400), "OpenPixel_Scenario5_App");
+                using var normal = ProcessAndWindowDriver.CreateDummyNormalWindow(new Rectangle(100, 100, 600, 400), "RustPixel_Scenario5_App");
                 normal.BringToFront();
                 await Task.Delay(350);
                 Assert.False(s1.Process.HasExited);
@@ -284,7 +284,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
@@ -299,7 +299,7 @@ public sealed class Tier4_RealWorldScenarioTests
             string file1 = Path.Combine(tempDir, "截图_α.png");
             string file2 = Path.Combine(tempDir, "notes_β.txt");
             File.WriteAllBytes(file1, new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
-            File.WriteAllText(file2, "OpenPixel QR phone transfer test payload");
+            File.WriteAllText(file2, "RustPixel QR phone transfer test payload");
 
             // Verify QR generator produces valid matrix for local Wi-Fi shelf transfer URL
             CliExecutionResult qr = await ProcessAndWindowDriver.RunCliAsync(
@@ -323,14 +323,14 @@ public sealed class Tier4_RealWorldScenarioTests
             // Confirm shelf HTTP endpoint serves UTF-8 HTML and handles out-of-range downloads gracefully
             HttpCallResult shelf = await client.GetShelfHtmlAsync();
             Assert.Equal(200, shelf.StatusCode);
-            Assert.Contains("OpenPixel Shelf", shelf.Body);
+            Assert.Contains("RustPixel Shelf", shelf.Body);
             var (dlCode, _, _) = await client.DownloadShelfFileAsync(0);
             Assert.True(dlCode is 200 or 404);
             Assert.False(session.Process.HasExited);
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
@@ -354,7 +354,7 @@ public sealed class Tier4_RealWorldScenarioTests
                 await s1.WaitForVisibleWindowsAsync(minCount: 1, timeoutMs: 8000);
                 ProcessAndWindowDriver.SimulateCrash(s1.Pid);
                 bool restoredAfterCrash = await PollUntilAsync(ProcessAndWindowDriver.IsNativeTaskbarVisible, timeoutMs: 8000);
-                Assert.True(restoredAfterCrash, "Native taskbar must be restored after OpenPixel crash.");
+                Assert.True(restoredAfterCrash, "Native taskbar must be restored after RustPixel crash.");
             }
 
             // 2. Hang recovery (suspend -> terminate)
@@ -365,12 +365,12 @@ public sealed class Tier4_RealWorldScenarioTests
                 await Task.Delay(500);
                 ProcessAndWindowDriver.SimulateCrash(s2.Pid);
                 bool restoredAfterHang = await PollUntilAsync(ProcessAndWindowDriver.IsNativeTaskbarVisible, timeoutMs: 8000);
-                Assert.True(restoredAfterHang, "Native taskbar must be restored after hung OpenPixel process terminates.");
+                Assert.True(restoredAfterHang, "Native taskbar must be restored after hung RustPixel process terminates.");
             }
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             ProcessAndWindowDriver.RestoreWindowsNativeTaskbar();
         }
     }
@@ -412,7 +412,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
         }
     }
 
@@ -433,7 +433,7 @@ public sealed class Tier4_RealWorldScenarioTests
                 s["ShowObsRecPill"] = true;
                 s["StreamChatEnabled"] = true;
                 s["ShowIslandChatPopups"] = true;
-                s["TwitchChannel"] = "openpixel_live";
+                s["TwitchChannel"] = "rustpixel_live";
                 s["YoutubeLiveId"] = "live_stream_e2e";
                 s["BottomTaskbarEnabled"] = false;
             });
@@ -459,7 +459,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
         }
     }
 
@@ -495,7 +495,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
         }
     }
 
@@ -505,8 +505,8 @@ public sealed class Tier4_RealWorldScenarioTests
     {
         try
         {
-            Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-            string remindersPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "reminders.json");
+            Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+            string remindersPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "reminders.json");
             long futureUnixMs = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeMilliseconds();
             File.WriteAllText(remindersPath, JsonSerializer.Serialize(new[]
             {
@@ -555,14 +555,14 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             CleanupSidecarFiles();
         }
     }
 
-    // Scenario 12: End-to-End Android OpenPixel Deck Pairing, Reconnect, WOL & Power Gating (F24)
+    // Scenario 12: End-to-End Android RustPixel Deck Pairing, Reconnect, WOL & Power Gating (F24)
     [Fact]
-    public async Task Scenario12_EndToEndAndroidOpenPixelDeck_PairingReconnectWolAndPowerGating()
+    public async Task Scenario12_EndToEndAndroidRustPixelDeck_PairingReconnectWolAndPowerGating()
     {
         // 1. Android project hygiene & APK signature verification
         Assert.Empty(AndroidHarnessRunner.FindIosArtifactsInApp());
@@ -616,9 +616,9 @@ public sealed class Tier4_RealWorldScenarioTests
     {
         try
         {
-            Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-            string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
-            const string urlPin = "https://openpixel.com/guides/dynamic-island-for-windows";
+            Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+            string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
+            const string urlPin = "https://rustpixel.com/guides/dynamic-island-for-windows";
             File.WriteAllText(pinsPath, JsonSerializer.Serialize(new[]
             {
                 new
@@ -669,7 +669,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
             CleanupSidecarFiles();
         }
     }
@@ -719,7 +719,7 @@ public sealed class Tier4_RealWorldScenarioTests
         }
         finally
         {
-            ProcessAndWindowDriver.TerminateAllOpenPixelInstances();
+            ProcessAndWindowDriver.TerminateAllRustPixelInstances();
         }
     }
 }

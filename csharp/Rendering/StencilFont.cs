@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     // ========================================================================
     // Geometric Anurati-style stencil display face for the desktop Day Clock.

@@ -6,9 +6,9 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     /// <summary>
     /// Phone-as-a-second-screen transport. The phone polls JPEG frames of one

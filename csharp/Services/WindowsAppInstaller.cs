@@ -7,28 +7,28 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenPixel.Rendering;
+using RustPixel.Rendering;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     /// <summary>
     /// Native Windows App registration (Start Menu shortcut + Apps & Features entry),
-    /// accurate .NET Desktop Runtime detection, and custom dark OpenPixel Uninstaller UI.
+    /// accurate .NET Desktop Runtime detection, and custom dark RustPixel Uninstaller UI.
     /// </summary>
     public static class WindowsAppInstaller
     {
-        private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenPixel";
+        private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RustPixel";
         private const string RunRegPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string AppName = "OpenPixel";
+        private const string AppName = "RustPixel";
 
         public static string DefaultInstallDir =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "OpenPixel");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "RustPixel");
 
         public static string StartMenuDir =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "OpenPixel");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "RustPixel");
 
         public static string StartMenuShortcutPath =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "OpenPixel.lnk");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "RustPixel.lnk");
 
         /// <summary>
         /// Accurately detects whether .NET Desktop Runtime (8/9/10+) is installed OR bundled self-contained,
@@ -36,7 +36,7 @@ namespace OpenPixel.Services
         /// </summary>
         public static bool IsDotNetDesktopRuntimeAvailable(out string detectedVersion)
         {
-            // 1. If we're running inside a self-contained bundle (coreclr.dll next to OpenPixel.exe), always true!
+            // 1. If we're running inside a self-contained bundle (coreclr.dll next to RustPixel.exe), always true!
             string baseDir = AppContext.BaseDirectory;
             if (File.Exists(Path.Combine(baseDir, "coreclr.dll")))
             {
@@ -76,7 +76,7 @@ namespace OpenPixel.Services
         }
 
         /// <summary>
-        /// Ensures OpenPixel is registered as a real Windows app in the Start Menu and
+        /// Ensures RustPixel is registered as a real Windows app in the Start Menu and
         /// Settings -> Apps -> Installed apps, pointing to the current executable.
         /// </summary>
         public static void EnsureRegisteredAsWindowsApp()
@@ -87,13 +87,13 @@ namespace OpenPixel.Services
                 if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
                 string appDir = Path.GetDirectoryName(exePath) ?? AppContext.BaseDirectory;
 
-                // Create top-level Start Menu shortcut so pressing Win and typing "OpenPixel" always finds it
-                CreateShortcut(StartMenuShortcutPath, exePath, "", appDir, "OpenPixel Dynamic Island & Liquid Glass Widgets");
+                // Create top-level Start Menu shortcut so pressing Win and typing "RustPixel" always finds it
+                CreateShortcut(StartMenuShortcutPath, exePath, "", appDir, "RustPixel Dynamic Island & Liquid Glass Widgets");
 
-                // Create Start Menu folder with OpenPixel + Uninstall OpenPixel shortcuts
+                // Create Start Menu folder with RustPixel + Uninstall RustPixel shortcuts
                 Directory.CreateDirectory(StartMenuDir);
-                CreateShortcut(Path.Combine(StartMenuDir, "OpenPixel.lnk"), exePath, "", appDir, "Launch OpenPixel");
-                CreateShortcut(Path.Combine(StartMenuDir, "Uninstall OpenPixel.lnk"), exePath, "--uninstall", appDir, "Uninstall OpenPixel");
+                CreateShortcut(Path.Combine(StartMenuDir, "RustPixel.lnk"), exePath, "", appDir, "Launch RustPixel");
+                CreateShortcut(Path.Combine(StartMenuDir, "Uninstall RustPixel.lnk"), exePath, "--uninstall", appDir, "Uninstall RustPixel");
 
                 // Register in Windows Settings -> Apps -> Installed apps (HKCU, no admin required)
                 using var key = Registry.CurrentUser.CreateSubKey(UninstallRegPath);
@@ -106,7 +106,7 @@ namespace OpenPixel.Services
                     key.SetValue("DisplayIcon", exePath);
                     key.SetValue("UninstallString", $"\"{exePath}\" --uninstall");
                     key.SetValue("QuietUninstallString", $"\"{exePath}\" --uninstall --quiet");
-                    key.SetValue("URLInfoAbout", "https://github.com/Swuarez/OpenPixel");
+                    key.SetValue("URLInfoAbout", "https://github.com/Swuarez/RustPixel");
                     key.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                     key.SetValue("EstimatedSize", 88000, RegistryValueKind.DWord);
@@ -116,8 +116,8 @@ namespace OpenPixel.Services
         }
 
         /// <summary>
-        /// When a user downloads OpenPixel.exe (e.g. into Downloads or Desktop) and double-clicks it,
-        /// seamlessly installs it into %LOCALAPPDATA%\Programs\OpenPixel\OpenPixel.exe, registers Start Menu,
+        /// When a user downloads RustPixel.exe (e.g. into Downloads or Desktop) and double-clicks it,
+        /// seamlessly installs it into %LOCALAPPDATA%\Programs\RustPixel\RustPixel.exe, registers Start Menu,
         /// Installed Apps, and Auto-Startup, and launches the installed copy.
         /// Skips automatically when already installed or running from a dev/build directory.
         /// </summary>
@@ -141,7 +141,7 @@ namespace OpenPixel.Services
                 // Already running from the installed location — still clean up any legacy loose DLLs once
                 if (string.Equals(srcDir, dstDir, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!File.Exists(Path.Combine(dstDir, "OpenPixel.dll")))
+                    if (!File.Exists(Path.Combine(dstDir, "RustPixel.dll")))
                         CleanupLegacyLooseDlls(dstDir);
                     return false;
                 }
@@ -150,18 +150,18 @@ namespace OpenPixel.Services
                 string lowerDir = srcDir.ToLowerInvariant();
                 if (lowerDir.Contains("\\bin\\debug") || lowerDir.Contains("\\bin\\release") ||
                     lowerDir.Contains("\\scratch\\") ||
-                    File.Exists(Path.Combine(srcDir, "OpenPixel.csproj")) ||
+                    File.Exists(Path.Combine(srcDir, "RustPixel.csproj")) ||
                     Directory.Exists(Path.Combine(srcDir, ".git")))
                     return false;
 
-                // Only self-install when running as a self-contained single-file EXE (no loose OpenPixel.dll)
-                if (File.Exists(Path.Combine(srcDir, "OpenPixel.dll"))) return false;
+                // Only self-install when running as a self-contained single-file EXE (no loose RustPixel.dll)
+                if (File.Exists(Path.Combine(srcDir, "RustPixel.dll"))) return false;
 
-                string dstExe = Path.Combine(dstDir, "OpenPixel.exe");
+                string dstExe = Path.Combine(dstDir, "RustPixel.exe");
                 Directory.CreateDirectory(dstDir);
 
-                // Close any older installed instance in %LOCALAPPDATA%\Programs\OpenPixel
-                foreach (var p in Process.GetProcessesByName("OpenPixel"))
+                // Close any older installed instance in %LOCALAPPDATA%\Programs\RustPixel
+                foreach (var p in Process.GetProcessesByName("RustPixel"))
                 {
                     try
                     {
@@ -192,10 +192,10 @@ namespace OpenPixel.Services
                 CleanupLegacyLooseDlls(dstDir);
 
                 // Register Start Menu, Settings -> Apps -> Installed Apps, and Auto-Startup pointing to installed copy
-                CreateShortcut(StartMenuShortcutPath, dstExe, "", dstDir, "OpenPixel Dynamic Island & Liquid Glass Widgets");
+                CreateShortcut(StartMenuShortcutPath, dstExe, "", dstDir, "RustPixel Dynamic Island & Liquid Glass Widgets");
                 Directory.CreateDirectory(StartMenuDir);
-                CreateShortcut(Path.Combine(StartMenuDir, "OpenPixel.lnk"), dstExe, "", dstDir, "Launch OpenPixel");
-                CreateShortcut(Path.Combine(StartMenuDir, "Uninstall OpenPixel.lnk"), dstExe, "--uninstall", dstDir, "Uninstall OpenPixel");
+                CreateShortcut(Path.Combine(StartMenuDir, "RustPixel.lnk"), dstExe, "", dstDir, "Launch RustPixel");
+                CreateShortcut(Path.Combine(StartMenuDir, "Uninstall RustPixel.lnk"), dstExe, "--uninstall", dstDir, "Uninstall RustPixel");
 
                 using (var key = Registry.CurrentUser.CreateSubKey(UninstallRegPath))
                 {
@@ -206,7 +206,7 @@ namespace OpenPixel.Services
                     key?.SetValue("DisplayIcon", dstExe);
                     key?.SetValue("UninstallString", $"\"{dstExe}\" --uninstall");
                     key?.SetValue("QuietUninstallString", $"\"{dstExe}\" --uninstall --quiet");
-                    key?.SetValue("URLInfoAbout", "https://github.com/Swuarez/OpenPixel");
+                    key?.SetValue("URLInfoAbout", "https://github.com/Swuarez/RustPixel");
                     key?.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key?.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                     key?.SetValue("EstimatedSize", 88000, RegistryValueKind.DWord);
@@ -214,7 +214,7 @@ namespace OpenPixel.Services
 
                 using (var runKey = Registry.CurrentUser.CreateSubKey(RunRegPath))
                 {
-                    runKey?.SetValue("OpenPixel", "\"" + dstExe + "\"");
+                    runKey?.SetValue("RustPixel", "\"" + dstExe + "\"");
                 }
 
                 Process.Start(new ProcessStartInfo
@@ -240,7 +240,7 @@ namespace OpenPixel.Services
                 foreach (string file in Directory.GetFiles(dir))
                 {
                     string name = Path.GetFileName(file);
-                    if (string.Equals(name, "OpenPixel.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(name, "RustPixel.exe", StringComparison.OrdinalIgnoreCase)) continue;
                     string ext = Path.GetExtension(name).ToLowerInvariant();
                     if (ext == ".dll" || ext == ".pdb" || ext == ".xml" || ext == ".json" ||
                         string.Equals(name, "createdump.exe", StringComparison.OrdinalIgnoreCase))
@@ -262,7 +262,7 @@ namespace OpenPixel.Services
         }
 
         /// <summary>
-        /// Installs OpenPixel into %LOCALAPPDATA%\Programs\OpenPixel, registers Start Menu + Uninstaller,
+        /// Installs RustPixel into %LOCALAPPDATA%\Programs\RustPixel, registers Start Menu + Uninstaller,
         /// and launches the installed copy.
         /// </summary>
         public static int RunInstallToPrograms(bool quiet)
@@ -275,12 +275,12 @@ namespace OpenPixel.Services
                 if (string.IsNullOrEmpty(srcExe) || !File.Exists(srcExe)) return 1;
                 string srcDir = Path.GetDirectoryName(srcExe) ?? AppContext.BaseDirectory;
                 string dstDir = DefaultInstallDir;
-                string dstExe = Path.Combine(dstDir, "OpenPixel.exe");
+                string dstExe = Path.Combine(dstDir, "RustPixel.exe");
 
                 if (!string.Equals(Path.GetFullPath(srcDir).TrimEnd('\\'), Path.GetFullPath(dstDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
                 {
                     // Stop any running instance in destination before copying
-                    foreach (var p in Process.GetProcessesByName("OpenPixel"))
+                    foreach (var p in Process.GetProcessesByName("RustPixel"))
                     {
                         try { if (p.Id != Environment.ProcessId) p.Kill(); } catch { }
                         finally { p.Dispose(); }
@@ -288,7 +288,7 @@ namespace OpenPixel.Services
                     System.Threading.Thread.Sleep(300);
 
                     Directory.CreateDirectory(dstDir);
-                    if (File.Exists(Path.Combine(srcDir, "OpenPixel.dll")))
+                    if (File.Exists(Path.Combine(srcDir, "RustPixel.dll")))
                     {
                         CopyDirectoryRecursive(srcDir, dstDir);
                     }
@@ -300,10 +300,10 @@ namespace OpenPixel.Services
                 }
 
                 // Register shortcuts pointing to the installed copy
-                CreateShortcut(StartMenuShortcutPath, dstExe, "", dstDir, "OpenPixel Dynamic Island & Liquid Glass Widgets");
+                CreateShortcut(StartMenuShortcutPath, dstExe, "", dstDir, "RustPixel Dynamic Island & Liquid Glass Widgets");
                 Directory.CreateDirectory(StartMenuDir);
-                CreateShortcut(Path.Combine(StartMenuDir, "OpenPixel.lnk"), dstExe, "", dstDir, "Launch OpenPixel");
-                CreateShortcut(Path.Combine(StartMenuDir, "Uninstall OpenPixel.lnk"), dstExe, "--uninstall", dstDir, "Uninstall OpenPixel");
+                CreateShortcut(Path.Combine(StartMenuDir, "RustPixel.lnk"), dstExe, "", dstDir, "Launch RustPixel");
+                CreateShortcut(Path.Combine(StartMenuDir, "Uninstall RustPixel.lnk"), dstExe, "--uninstall", dstDir, "Uninstall RustPixel");
 
                 using (var key = Registry.CurrentUser.CreateSubKey(UninstallRegPath))
                 {
@@ -314,7 +314,7 @@ namespace OpenPixel.Services
                     key?.SetValue("DisplayIcon", dstExe);
                     key?.SetValue("UninstallString", $"\"{dstExe}\" --uninstall");
                     key?.SetValue("QuietUninstallString", $"\"{dstExe}\" --uninstall --quiet");
-                    key?.SetValue("URLInfoAbout", "https://github.com/Swuarez/OpenPixel");
+                    key?.SetValue("URLInfoAbout", "https://github.com/Swuarez/RustPixel");
                     key?.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key?.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                     key?.SetValue("EstimatedSize", 88000, RegistryValueKind.DWord);
@@ -323,10 +323,10 @@ namespace OpenPixel.Services
                 if (!quiet)
                 {
                     MessageBox.Show(
-                        $"OpenPixel {AutoUpdater.CurrentVersion} is now installed!\n\n" +
-                        "You can open it anytime from your Windows Start Menu by searching \"OpenPixel\", " +
+                        $"RustPixel {AutoUpdater.CurrentVersion} is now installed!\n\n" +
+                        "You can open it anytime from your Windows Start Menu by searching \"RustPixel\", " +
                         "or remove it anytime from Windows Settings → Apps → Installed apps.",
-                        "OpenPixel Installed",
+                        "RustPixel Installed",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                 }
@@ -336,13 +336,13 @@ namespace OpenPixel.Services
             }
             catch (Exception ex)
             {
-                if (!quiet) MessageBox.Show("Install failed: " + ex.Message, "OpenPixel Installer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!quiet) MessageBox.Show("Install failed: " + ex.Message, "RustPixel Installer", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
         }
 
         /// <summary>
-        /// Shows the custom dark OpenPixel Uninstaller UI (or runs quietly with --quiet).
+        /// Shows the custom dark RustPixel Uninstaller UI (or runs quietly with --quiet).
         /// </summary>
         public static int RunCustomUninstaller(bool quiet)
         {
@@ -364,8 +364,8 @@ namespace OpenPixel.Services
             string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
             string currentDir = Path.GetDirectoryName(currentExe) ?? AppContext.BaseDirectory;
 
-            // 1. Close all other running OpenPixel instances
-            foreach (var p in Process.GetProcessesByName("OpenPixel"))
+            // 1. Close all other running RustPixel instances
+            foreach (var p in Process.GetProcessesByName("RustPixel"))
             {
                 try { if (p.Id != Environment.ProcessId) p.Kill(); } catch { }
                 finally { p.Dispose(); }
@@ -375,7 +375,7 @@ namespace OpenPixel.Services
             try
             {
                 using var runKey = Registry.CurrentUser.OpenSubKey(RunRegPath, writable: true);
-                runKey?.DeleteValue("OpenPixel", throwOnMissingValue: false);
+                runKey?.DeleteValue("RustPixel", throwOnMissingValue: false);
             }
             catch { }
 
@@ -392,8 +392,8 @@ namespace OpenPixel.Services
             {
                 string[] dataDirs =
                 {
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenPixel"),
-                    Path.Combine(currentDir, "OpenPixelData")
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPixel"),
+                    Path.Combine(currentDir, "RustPixelData")
                 };
                 foreach (string d in dataDirs)
                 {
@@ -401,7 +401,7 @@ namespace OpenPixel.Services
                 }
             }
 
-            // 6. If installed in %LOCALAPPDATA%\Programs\OpenPixel, schedule self-deletion after exit
+            // 6. If installed in %LOCALAPPDATA%\Programs\RustPixel, schedule self-deletion after exit
             bool isInstalledDir = string.Equals(
                 Path.GetFullPath(currentDir).TrimEnd('\\'),
                 Path.GetFullPath(DefaultInstallDir).TrimEnd('\\'),
@@ -411,7 +411,7 @@ namespace OpenPixel.Services
             {
                 try
                 {
-                    string script = Path.Combine(Path.GetTempPath(), $"openpixel_uninstall_{Environment.ProcessId}.ps1");
+                    string script = Path.Combine(Path.GetTempPath(), $"rustpixel_uninstall_{Environment.ProcessId}.ps1");
                     string escDir = currentDir.Replace("'", "''");
                     var sb = new StringBuilder();
                     sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
@@ -443,7 +443,7 @@ namespace OpenPixel.Services
             foreach (string sub in Directory.GetDirectories(srcDir))
             {
                 string name = Path.GetFileName(sub);
-                if (name.Equals("OpenPixelData", StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.Equals("RustPixelData", StringComparison.OrdinalIgnoreCase)) continue;
                 CopyDirectoryRecursive(sub, Path.Combine(dstDir, name));
             }
         }
@@ -490,7 +490,7 @@ namespace OpenPixel.Services
 
             public CustomUninstallerForm()
             {
-                Text = "OpenPixel Uninstaller";
+                Text = "RustPixel Uninstaller";
                 Icon = BrandLogo.WindowIcon();
                 Width = 480;
                 Height = 300;
@@ -505,7 +505,7 @@ namespace OpenPixel.Services
 
                 var lblTitle = new Label
                 {
-                    Text = $"Uninstall OpenPixel ({AutoUpdater.CurrentVersion})",
+                    Text = $"Uninstall RustPixel ({AutoUpdater.CurrentVersion})",
                     Left = 64, Top = 16, Width = 392, Height = 28,
                     Font = new Font("Segoe UI", 14f, FontStyle.Bold),
                     ForeColor = TextPrimary,
@@ -513,7 +513,7 @@ namespace OpenPixel.Services
                 };
                 var lblSub = new Label
                 {
-                    Text = "OpenPixel Uninstaller",
+                    Text = "RustPixel Uninstaller",
                     Left = 64, Top = 45, Width = 392, Height = 18,
                     Font = new Font("Segoe UI", 9.4f),
                     ForeColor = TextMuted,
@@ -522,7 +522,7 @@ namespace OpenPixel.Services
                 };
                 var lblDesc = new Label
                 {
-                    Text = "This will stop OpenPixel, remove Start Menu shortcuts, clear Windows Startup & Apps entries, and clean up installed binaries.",
+                    Text = "This will stop RustPixel, remove Start Menu shortcuts, clear Windows Startup & Apps entries, and clean up installed binaries.",
                     Left = 24, Top = 96, Width = 432, Height = 42,
                     Font = new Font("Segoe UI", 9.8f),
                     ForeColor = TextMuted,
@@ -550,7 +550,7 @@ namespace OpenPixel.Services
 
                 _btnUninstall = new RoundedButton
                 {
-                    Text = "Uninstall OpenPixel",
+                    Text = "Uninstall RustPixel",
                     Left = 24, Top = 232, Width = 190, Height = 40,
                     Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                     FillColor = Danger,
@@ -561,10 +561,10 @@ namespace OpenPixel.Services
                 _btnUninstall.Click += (_, _) =>
                 {
                     _btnUninstall.Enabled = false;
-                    _lblStatus.Text = "Removing OpenPixel...";
+                    _lblStatus.Text = "Removing RustPixel...";
                     PerformUninstall(_chkData.Checked);
-                    _lblStatus.Text = "OpenPixel has been uninstalled cleanly.";
-                    MessageBox.Show("OpenPixel has been removed from your PC.", "Uninstall Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    _lblStatus.Text = "RustPixel has been uninstalled cleanly.";
+                    MessageBox.Show("RustPixel has been removed from your PC.", "Uninstall Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     Close();
                 };
 

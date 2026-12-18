@@ -9,12 +9,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier1;
+namespace RustPixel.E2E.Tests.Tier1;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
 {
     private const uint WM_CLOSE = 0x0010;
@@ -32,7 +32,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
     private static async Task<bool> CloseGracefullyAsync(ProcessAndWindowDriver.GuiSession session, int timeoutMs = 4000)
     {
         var wins = session.GetOwnedWindows(visibleOnly: false);
-        var main = wins.FirstOrDefault(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase))
+        var main = wins.FirstOrDefault(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase))
                    ?? wins.FirstOrDefault();
         if (main != null)
         {
@@ -78,7 +78,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             });
 
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2000);
-            Assert.False(session.Process.HasExited, "OpenPixel.exe exited prematurely with MP4 live wallpaper enabled.");
+            Assert.False(session.Process.HasExited, "RustPixel.exe exited prematurely with MP4 live wallpaper enabled.");
 
             var windows = await session.WaitForVisibleWindowsAsync(minCount: 2, timeoutMs: 6000);
             Assert.True(windows.Count >= 2, $"Expected Island + LiveVideoWallpaperForm windows, found {windows.Count}.");
@@ -113,7 +113,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             });
 
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2000);
-            Assert.False(session.Process.HasExited, "OpenPixel.exe exited prematurely with MKV live wallpaper enabled.");
+            Assert.False(session.Process.HasExited, "RustPixel.exe exited prematurely with MKV live wallpaper enabled.");
 
             var windows = await session.WaitForVisibleWindowsAsync(minCount: 2, timeoutMs: 6000);
             Assert.True(windows.Count >= 2, "Expected LiveVideoWallpaperForm to be visible for MKV fixture.");
@@ -148,7 +148,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
                 });
 
                 await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1800);
-                Assert.False(session.Process.HasExited, $"OpenPixel.exe crashed on Unicode wallpaper path '{path}'.");
+                Assert.False(session.Process.HasExited, $"RustPixel.exe crashed on Unicode wallpaper path '{path}'.");
                 Assert.True(await CloseGracefullyAsync(session), "Expected clean exit for Unicode wallpaper path.");
                 Assert.Equal(path, SettingsJsonHelper.GetValue<string>("LiveVideoWallpaperPath"));
             }
@@ -214,7 +214,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
                 w.Bounds.Height >= primaryBounds.Height - 20);
             Assert.NotNull(wallpaperWin);
 
-            using var normalWin = ProcessAndWindowDriver.CreateDummyNormalWindow(title: "OpenPixelE2E_F13_Normal");
+            using var normalWin = ProcessAndWindowDriver.CreateDummyNormalWindow(title: "RustPixelE2E_F13_Normal");
             normalWin.BringToFront();
             await Task.Delay(300);
 
@@ -223,7 +223,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             Assert.True(normalZ >= 0 && wallZ >= 0, $"Invalid Z-order indices normal={normalZ}, wallpaper={wallZ}.");
             Assert.True(normalZ < wallZ, $"Wallpaper (z={wallZ}) must remain below normal window (z={normalZ}).");
 
-            using var fsWin = ProcessAndWindowDriver.CreateDummyFullscreenWindow(title: "OpenPixelE2E_F13_FS");
+            using var fsWin = ProcessAndWindowDriver.CreateDummyFullscreenWindow(title: "RustPixelE2E_F13_FS");
             fsWin.BringToFront();
             await Task.Delay(400);
             Assert.Equal(fsWin.Hwnd, ProcessAndWindowDriver.GetForegroundWindowHandle());
@@ -249,7 +249,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             });
 
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2000);
-            Assert.False(session.Process.HasExited, "Corrupt video file must not crash OpenPixel.exe.");
+            Assert.False(session.Process.HasExited, "Corrupt video file must not crash RustPixel.exe.");
 
             using var client = new LoopbackAndDeckClient();
             Assert.True(await client.WaitForLoopbackReadyAsync(5000));
@@ -303,7 +303,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             Assert.True(await WaitUntilAsync(() => !ProcessAndWindowDriver.IsNativeTaskbarVisible(), 4000));
 
             bool exited = await CloseGracefullyAsync(session, timeoutMs: 5000);
-            Assert.True(exited, "OpenPixel.exe should exit cleanly when IslandMainForm receives WM_CLOSE.");
+            Assert.True(exited, "RustPixel.exe should exit cleanly when IslandMainForm receives WM_CLOSE.");
 
             bool restored = await WaitUntilAsync(() => ProcessAndWindowDriver.IsNativeTaskbarVisible(), 4000);
             Assert.True(restored, "Native Windows taskbar must be restored immediately on clean exit.");
@@ -329,7 +329,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             ProcessAndWindowDriver.SimulateCrash(session.Pid);
 
             bool restoredByWatchdog = await WaitUntilAsync(() => ProcessAndWindowDriver.IsNativeTaskbarVisible(), 6000);
-            Assert.True(restoredByWatchdog, "Watchdog process must restore Windows native taskbar after OpenPixel.exe crash.");
+            Assert.True(restoredByWatchdog, "Watchdog process must restore Windows native taskbar after RustPixel.exe crash.");
         }
         finally
         {
@@ -377,13 +377,13 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             SettingsJsonHelper.ResetToCleanSettings(o =>
             {
                 o["BottomTaskbarEnabled"] = true;
-                o["GameRulesAllowList"] = new JsonArray("testhost.exe", "dotnet.exe", "OpenPixel.E2E.Tests.exe");
+                o["GameRulesAllowList"] = new JsonArray("testhost.exe", "dotnet.exe", "RustPixel.E2E.Tests.exe");
             });
 
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2000);
             await session.WaitForVisibleWindowsAsync(minCount: 2, timeoutMs: 6000);
 
-            using var fs = ProcessAndWindowDriver.CreateDummyFullscreenWindow(title: "OpenPixelE2E_F14_Game");
+            using var fs = ProcessAndWindowDriver.CreateDummyFullscreenWindow(title: "RustPixelE2E_F14_Game");
             fs.BringToFront();
             await Task.Delay(600);
 
@@ -495,7 +495,7 @@ public sealed class Tier1_R3_R4_WallpaperTaskbarAgentsTests
             {
                 status = "Needs input",
                 step = "E2E Free Buff file watcher check",
-                workspace = "OpenPixel New",
+                workspace = "RustPixel New",
                 progress = 85,
                 almost_done = true,
                 needs_input = true

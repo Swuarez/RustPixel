@@ -1,7 +1,7 @@
 using System;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.Core
+namespace RustPixel.Core
 {
     // ========================================================================
     // Rolling 60-sample history for the PC Stats widget sparklines.

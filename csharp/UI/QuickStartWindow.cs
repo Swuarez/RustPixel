@@ -8,20 +8,20 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // Quick Start — Raycast-exact Floating Command Palette for Windows
     // - Rust-powered Start Menu app indexer, fuzzy+frecency ranker, and
     //   instant calculator/unit converter via RustNativeBridge.
-    // - Follows OpenPixel's active theme (Liquid Glass, Candy Glass, Acrylic,
+    // - Follows RustPixel's active theme (Liquid Glass, Candy Glass, Acrylic,
     //   Black, PureWhite, Rose, Lavender, Peach, Sakura, etc.).
-    // - Uses the official OpenPixel logo in every Raycast brand position.
+    // - Uses the official RustPixel logo in every Raycast brand position.
     // - Full keyboard workflow: Alt+Space toggle, Up/Down, Enter, Ctrl+K
     //   Action Panel, Esc to clear or close.
     // ========================================================================
@@ -34,7 +34,7 @@ namespace OpenPixel.UI
         private const float RowH = 40.0f;
         private const float CalcCardH = 88.0f;
 
-        private enum ItemKind { Application, OpenPixel, System, Window, Clipboard, Web }
+        private enum ItemKind { Application, RustPixel, System, Window, Clipboard, Web }
 
         private sealed class QuickItem
         {
@@ -45,7 +45,7 @@ namespace OpenPixel.UI
             public string TypeBadge = "";
             public string IconName = "terminal";
             public string TargetPath = "";
-            public ItemKind Kind = ItemKind.OpenPixel;
+            public ItemKind Kind = ItemKind.RustPixel;
             public bool UseBrandLogo;
             public int BaseBoost;
             public Action Execute;
@@ -99,7 +99,7 @@ namespace OpenPixel.UI
             _onOpenIsland = onOpenIsland;
             _onOpenSettings = onOpenSettings;
 
-            Text = "OpenPixel Quick Start";
+            Text = "RustPixel Quick Start";
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -137,7 +137,7 @@ namespace OpenPixel.UI
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "OpenPixel Quick Start",
+            new GlassFormAccessibleObject(this, "RustPixel Quick Start",
                 () => _renderer.HitRegions, FocusedRegionId, () => _uiScale);
 
         private void UpdateScaleAndSize()
@@ -216,7 +216,7 @@ namespace OpenPixel.UI
                 }
                 else
                 {
-                    // Pure C# fallback if openpixel_native.dll is absent
+                    // Pure C# fallback if rustpixel_native.dll is absent
                     string[] dirs =
                     {
                         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "Programs"),
@@ -296,35 +296,35 @@ namespace OpenPixel.UI
                 });
             }
 
-            // OpenPixel built-in commands
-            Add("op:notch", "Open Notch", "Expand OpenPixel island", "notch island openpixel", "OpenPixel", "sparkles", ItemKind.OpenPixel, 120, () => _onOpenIsland?.Invoke(), brand: true);
-            Add("op:settings", "OpenPixel Settings", "Themes, notch size, Easy Snap, shortcuts", "settings preferences config theme", "OpenPixel", "settings", ItemKind.OpenPixel, 115, () => _onOpenSettings?.Invoke(), brand: true);
-            Add("op:easysnap", "Toggle Easy Snap", "PowerToys-style per-monitor window snapping", "easy snap fancyzones window zones", "OpenPixel", "layout-grid", ItemKind.OpenPixel, 105, () =>
+            // RustPixel built-in commands
+            Add("op:notch", "Open Notch", "Expand RustPixel island", "notch island rustpixel", "RustPixel", "sparkles", ItemKind.RustPixel, 120, () => _onOpenIsland?.Invoke(), brand: true);
+            Add("op:settings", "RustPixel Settings", "Themes, notch size, Easy Snap, shortcuts", "settings preferences config theme", "RustPixel", "settings", ItemKind.RustPixel, 115, () => _onOpenSettings?.Invoke(), brand: true);
+            Add("op:easysnap", "Toggle Easy Snap", "PowerToys-style per-monitor window snapping", "easy snap fancyzones window zones", "RustPixel", "layout-grid", ItemKind.RustPixel, 105, () =>
             {
                 _state.Settings.EasySnapEnabled = !_state.Settings.EasySnapEnabled;
                 ConfigManager.SaveAtomic(_state);
             }, brand: true);
-            Add("op:wallpaper", "Desktop Wallpaper Picker", "Browse and apply wallpapers", "wallpaper background picker", "OpenPixel", "image", ItemKind.OpenPixel, 95, IslandMainForm.ToggleWallpaperPicker, brand: true);
-            Add("op:converter", "Radial File Converter", "Convert images, audio, video, PDFs", "convert file radial png webp mp4", "OpenPixel", "refresh-cw", ItemKind.OpenPixel, 92, IslandMainForm.ShowRadialConverterDemo, brand: true);
-            Add("op:screenshot", "Capture Screenshot", "Capture & copy screenshot to clipboard", "screenshot snip capture screen", "OpenPixel", "scissors", ItemKind.OpenPixel, 90, () => WindowsSystemHooks.CaptureFullScreenshot(_state));
-            Add("op:colorpicker", "Color Picker", "Sample pixel color under cursor", "color picker eyedropper hex rgb", "OpenPixel", "pipette", ItemKind.OpenPixel, 88, () => WindowsSystemHooks.PickScreenColorUnderCursor(_state));
-            Add("op:micmute", "Toggle Microphone Mute", "Mute or unmute global microphone", "mic microphone mute unmute", "OpenPixel", "mic", ItemKind.OpenPixel, 86, () => WindowsSystemHooks.ToggleGlobalMicMute(_state));
-            Add("op:focus", "Toggle Focus Timer", "Start or pause Pomodoro focus session", "focus pomodoro timer", "OpenPixel", "timer", ItemKind.OpenPixel, 84, () =>
+            Add("op:wallpaper", "Desktop Wallpaper Picker", "Browse and apply wallpapers", "wallpaper background picker", "RustPixel", "image", ItemKind.RustPixel, 95, IslandMainForm.ToggleWallpaperPicker, brand: true);
+            Add("op:converter", "Radial File Converter", "Convert images, audio, video, PDFs", "convert file radial png webp mp4", "RustPixel", "refresh-cw", ItemKind.RustPixel, 92, IslandMainForm.ShowRadialConverterDemo, brand: true);
+            Add("op:screenshot", "Capture Screenshot", "Capture & copy screenshot to clipboard", "screenshot snip capture screen", "RustPixel", "scissors", ItemKind.RustPixel, 90, () => WindowsSystemHooks.CaptureFullScreenshot(_state));
+            Add("op:colorpicker", "Color Picker", "Sample pixel color under cursor", "color picker eyedropper hex rgb", "RustPixel", "pipette", ItemKind.RustPixel, 88, () => WindowsSystemHooks.PickScreenColorUnderCursor(_state));
+            Add("op:micmute", "Toggle Microphone Mute", "Mute or unmute global microphone", "mic microphone mute unmute", "RustPixel", "mic", ItemKind.RustPixel, 86, () => WindowsSystemHooks.ToggleGlobalMicMute(_state));
+            Add("op:focus", "Toggle Focus Timer", "Start or pause Pomodoro focus session", "focus pomodoro timer", "RustPixel", "timer", ItemKind.RustPixel, 84, () =>
             {
                 _state.FocusTimerRunning = !_state.FocusTimerRunning;
                 WindowsSystemHooks.RequestUiWake();
             });
-            Add("op:discord", "Open Discord Tab", "Voice channel controls in Notch", "discord voice call mute", "OpenPixel", "discord", ItemKind.OpenPixel, 82, () =>
+            Add("op:discord", "Open Discord Tab", "Voice channel controls in Notch", "discord voice call mute", "RustPixel", "discord", ItemKind.RustPixel, 82, () =>
             {
                 _state.ActivePanel = PanelId.Discord;
                 _onOpenIsland?.Invoke();
             });
-            Add("op:aichat", "Open AI Chat", "Chat with local AI in Notch", "ai chat llm claude gemini freebuff", "OpenPixel", "sparkles", ItemKind.OpenPixel, 80, () =>
+            Add("op:aichat", "Open AI Chat", "Chat with local AI in Notch", "ai chat llm claude gemini freebuff", "RustPixel", "sparkles", ItemKind.RustPixel, 80, () =>
             {
                 _state.ActivePanel = PanelId.AiChat;
                 _onOpenIsland?.Invoke();
             });
-            Add("op:terminal", "Open Notch Terminal", "Quick shell inside Notch", "terminal powershell cmd shell", "OpenPixel", "terminal", ItemKind.OpenPixel, 78, () =>
+            Add("op:terminal", "Open Notch Terminal", "Quick shell inside Notch", "terminal powershell cmd shell", "RustPixel", "terminal", ItemKind.RustPixel, 78, () =>
             {
                 _state.ActivePanel = PanelId.Terminal;
                 _onOpenIsland?.Invoke();
@@ -810,7 +810,7 @@ namespace OpenPixel.UI
             ThemeSpec theme = ThemeSpec.Get(_state.Settings.Theme);
             bool light = theme.IsLight;
 
-            // 1. Raycast-exact rounded floating shell following OpenPixel's active theme
+            // 1. Raycast-exact rounded floating shell following RustPixel's active theme
             var shell = new RectangleF(0.5f, 0.5f, lw - 1.0f, lh - 1.0f);
             bool drewGlass = false;
             if (_state.Settings.Theme is SurfaceTheme.LiquidGlass or SurfaceTheme.CandyGlass or SurfaceTheme.Acrylic)
@@ -931,7 +931,7 @@ namespace OpenPixel.UI
                     _renderer.FillRoundedRect(rowRect, 8.0f, hovFill);
                 }
 
-                // Left 22x22 icon (OpenPixel logo, real app icon, or crisp vector icon)
+                // Left 22x22 icon (RustPixel logo, real app icon, or crisp vector icon)
                 var iconRect = new RectangleF(rowRect.X + 10.0f, rowRect.Y + (RowH - 22.0f) * 0.5f, 22.0f, 22.0f);
                 if (item.UseBrandLogo)
                 {
@@ -994,7 +994,7 @@ namespace OpenPixel.UI
                 cy += RowH;
             }
 
-            // 4. Bottom Raycast Action Bar (38px) — OpenPixel logo on left, Primary + Ctrl+K Actions on right
+            // 4. Bottom Raycast Action Bar (38px) — RustPixel logo on left, Primary + Ctrl+K Actions on right
             float footY = lh - FooterH;
             _renderer.DrawLine(1.0f, footY, lw - 1.0f, footY, dividerCol, 1.0f);
 

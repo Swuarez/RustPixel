@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
-using OpenPixel.Rendering;
+using RustPixel.Rendering;
 
-namespace OpenPixel.Accessibility
+namespace RustPixel.Accessibility
 {
     /// <summary>
     /// Accessible names and roles for custom-drawn hit regions. Every region gets
@@ -96,7 +96,7 @@ namespace OpenPixel.Accessibility
             ["settings-close"] = "Close settings",
             ["settings-search-focus"] = "Search settings",
             ["settings-search-clear"] = "Clear search",
-            ["set-join-discord"] = "Join OpenPixel Discord",
+            ["set-join-discord"] = "Join RustPixel Discord",
             ["settings-scrollbar"] = "Scroll settings",
             ["gen-lang"] = "Language",
             ["about-ver"] = "Version and update channel",
@@ -571,7 +571,7 @@ namespace OpenPixel.Accessibility
             : base(owner)
         {
             _owner = owner;
-            _defaultName = defaultName ?? "OpenPixel";
+            _defaultName = defaultName ?? "RustPixel";
             _regionsProvider = regionsProvider;
             _focusedIdProvider = focusedIdProvider;
             _dipScaleProvider = dipScaleProvider;

@@ -6,10 +6,10 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // ========================================================================
     // PowerToys FancyZones-style Easy Snap Engine
@@ -412,7 +412,7 @@ namespace OpenPixel.Services
                 return nativeZones;
             }
 
-            // Pure C# fallback if openpixel_native.dll is absent
+            // Pure C# fallback if rustpixel_native.dll is absent
             int gap = Math.Clamp(cfg.GapPx, 0, 32);
             int half = gap / 2;
             var norms = new List<(float X, float Y, float W, float H)>();

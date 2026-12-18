@@ -8,10 +8,10 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     // ========================================================================
-    // Unified Typography for OpenPixel:
+    // Unified Typography for RustPixel:
     // - All 6 selectable fonts are embedded directly inside the assembly:
     //   0: Geist (main default), 1: Inter, 2: Roboto, 3: Noto Sans, 4: Manrope, 5: Nunito
     // - Mono / tabular numbers always use embedded GeistMono-Medium / Regular.
@@ -27,35 +27,35 @@ namespace OpenPixel.Rendering
         private static readonly object Sync = new();
         private static readonly string[] EmbeddedFonts =
         {
-            "OpenPixel.Fonts.Geist-Regular.ttf",
-            "OpenPixel.Fonts.Geist-Medium.ttf",
-            "OpenPixel.Fonts.Geist-SemiBold.ttf",
-            "OpenPixel.Fonts.Geist-Bold.ttf",
-            "OpenPixel.Fonts.GeistMono-Regular.ttf",
-            "OpenPixel.Fonts.GeistMono-Medium.ttf",
-            "OpenPixel.Fonts.GeistPixel-Square.ttf",
-            "OpenPixel.Fonts.Anurati-Regular.otf",
-            "OpenPixel.Fonts.Quicksand-Bold.otf",
-            "OpenPixel.Fonts.Inter-Regular.ttf",
-            "OpenPixel.Fonts.Inter-Medium.ttf",
-            "OpenPixel.Fonts.Inter-SemiBold.ttf",
-            "OpenPixel.Fonts.Inter-Bold.ttf",
-            "OpenPixel.Fonts.Roboto-Regular.ttf",
-            "OpenPixel.Fonts.Roboto-Medium.ttf",
-            "OpenPixel.Fonts.Roboto-SemiBold.ttf",
-            "OpenPixel.Fonts.Roboto-Bold.ttf",
-            "OpenPixel.Fonts.NotoSans-Regular.ttf",
-            "OpenPixel.Fonts.NotoSans-Medium.ttf",
-            "OpenPixel.Fonts.NotoSans-SemiBold.ttf",
-            "OpenPixel.Fonts.NotoSans-Bold.ttf",
-            "OpenPixel.Fonts.Manrope-Regular.ttf",
-            "OpenPixel.Fonts.Manrope-Medium.ttf",
-            "OpenPixel.Fonts.Manrope-SemiBold.ttf",
-            "OpenPixel.Fonts.Manrope-Bold.ttf",
-            "OpenPixel.Fonts.Nunito-Regular.ttf",
-            "OpenPixel.Fonts.Nunito-Medium.ttf",
-            "OpenPixel.Fonts.Nunito-SemiBold.ttf",
-            "OpenPixel.Fonts.Nunito-Bold.ttf"
+            "RustPixel.Fonts.Geist-Regular.ttf",
+            "RustPixel.Fonts.Geist-Medium.ttf",
+            "RustPixel.Fonts.Geist-SemiBold.ttf",
+            "RustPixel.Fonts.Geist-Bold.ttf",
+            "RustPixel.Fonts.GeistMono-Regular.ttf",
+            "RustPixel.Fonts.GeistMono-Medium.ttf",
+            "RustPixel.Fonts.GeistPixel-Square.ttf",
+            "RustPixel.Fonts.Anurati-Regular.otf",
+            "RustPixel.Fonts.Quicksand-Bold.otf",
+            "RustPixel.Fonts.Inter-Regular.ttf",
+            "RustPixel.Fonts.Inter-Medium.ttf",
+            "RustPixel.Fonts.Inter-SemiBold.ttf",
+            "RustPixel.Fonts.Inter-Bold.ttf",
+            "RustPixel.Fonts.Roboto-Regular.ttf",
+            "RustPixel.Fonts.Roboto-Medium.ttf",
+            "RustPixel.Fonts.Roboto-SemiBold.ttf",
+            "RustPixel.Fonts.Roboto-Bold.ttf",
+            "RustPixel.Fonts.NotoSans-Regular.ttf",
+            "RustPixel.Fonts.NotoSans-Medium.ttf",
+            "RustPixel.Fonts.NotoSans-SemiBold.ttf",
+            "RustPixel.Fonts.NotoSans-Bold.ttf",
+            "RustPixel.Fonts.Manrope-Regular.ttf",
+            "RustPixel.Fonts.Manrope-Medium.ttf",
+            "RustPixel.Fonts.Manrope-SemiBold.ttf",
+            "RustPixel.Fonts.Manrope-Bold.ttf",
+            "RustPixel.Fonts.Nunito-Regular.ttf",
+            "RustPixel.Fonts.Nunito-Medium.ttf",
+            "RustPixel.Fonts.Nunito-SemiBold.ttf",
+            "RustPixel.Fonts.Nunito-Bold.ttf"
         };
 
         private static bool _initialized;
@@ -360,7 +360,7 @@ namespace OpenPixel.Rendering
             int fontIndex = 0;
             try
             {
-                var s = OpenPixel.Core.GlobalAppState.Instance.Settings;
+                var s = RustPixel.Core.GlobalAppState.Instance.Settings;
                 fontIndex = Math.Clamp(s.FontIndex, 0, FontNames.Length - 1);
             }
             catch { }

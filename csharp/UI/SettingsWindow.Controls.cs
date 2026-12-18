@@ -4,12 +4,12 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public sealed partial class SettingsWindow : Form
     {
@@ -181,7 +181,7 @@ namespace OpenPixel.UI
                     : _previewProgress;
                 float fillW = Math.Clamp(progressW * progress, 4.0f, progressW);
                 Color barCol = settings.AccentColorArgb != 0 ? activeAccent : Color.FromArgb(255, 255, 118, 128);
-                if (settings.ProgressBar == OpenPixel.Core.ProgressBarStyle.Simple)
+                if (settings.ProgressBar == RustPixel.Core.ProgressBarStyle.Simple)
                 {
                     _renderer.FillRoundedRect(new RectangleF(progressX, progressY, fillW, 3.0f), 1.5f, barCol);
                 }
@@ -1199,7 +1199,7 @@ namespace OpenPixel.UI
 
         private void Card(float y, float h, float x, float w, Color bg, Color border)
         {
-            // Flat borderless section layout matching OpenPixel Settings (step_160_shot_1)
+            // Flat borderless section layout matching RustPixel Settings (step_160_shot_1)
             if (h <= 2.0f || !IsRowVisible(y + h, 2.0f)) return;
             _renderer.DrawLine(x, y + h, x + w, y + h, Color.FromArgb(24, 255, 255, 255), 1.0f);
         }
@@ -1320,7 +1320,7 @@ namespace OpenPixel.UI
             _renderer.FillCircle(knobX + knobD * 0.5f, y + h * 0.5f, knobD * 0.5f, knobCol);
         }
 
-        // Liquid Glass Slider (OpenPixel white track + Kyant0/AndroidLiquidGlass capsule glass thumb & pressed halo)
+        // Liquid Glass Slider (RustPixel white track + Kyant0/AndroidLiquidGlass capsule glass thumb & pressed halo)
         private void Slider(string label, string value, float x, ref float y, float w, float norm01, string key,
             ThemeSpec theme, Action<float> onSlide)
         {

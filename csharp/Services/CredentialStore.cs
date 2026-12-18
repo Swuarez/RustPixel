@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Small wrapper over the Windows Credential Manager. API keys never enter
     // config.json, logs, or the renderer; they live under the signed-in user.

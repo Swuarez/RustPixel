@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
-    // 3-step first-launch onboarding wizard for OpenPixel.
+    // 3-step first-launch onboarding wizard for RustPixel.
     // Pure black custom-chrome layered window matching the exact 3-page layout:
     //   Page 1: Welcome + Language selector
     //   Page 2: Start with Windows toggle
@@ -37,7 +37,7 @@ namespace OpenPixel.UI
         internal string FocusedHitId => _focusId;
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "Welcome to OpenPixel", () => _renderer.HitRegions,
+            new GlassFormAccessibleObject(this, "Welcome to RustPixel", () => _renderer.HitRegions,
                 () => _focusId, () => _uiScale, RequestKeyboardFocusFromAccessibility);
 
         private void RequestKeyboardFocusFromAccessibility(string id)
@@ -67,14 +67,14 @@ namespace OpenPixel.UI
         private readonly Dictionary<string, float> _hoverTarget = new();
 
         // Every language the app has text for, in display order.
-        private static readonly (string Code, string Label)[] LanguageOptions = OpenPixel.Core.Localization.LanguageOptions;
+        private static readonly (string Code, string Label)[] LanguageOptions = RustPixel.Core.Localization.LanguageOptions;
 
         private static string AppVersionString
         {
             get
             {
                 Version v = typeof(OnboardingWindow).Assembly.GetName().Version;
-                return v != null ? v.ToString(4) : OpenPixel.Services.AutoUpdater.CurrentVersion + ".0";
+                return v != null ? v.ToString(4) : RustPixel.Services.AutoUpdater.CurrentVersion + ".0";
             }
         }
 
@@ -82,7 +82,7 @@ namespace OpenPixel.UI
         {
             _state = state;
             _onSettingsChanged = onSettingsChanged;
-            Text = "Welcome to OpenPixel";
+            Text = "Welcome to RustPixel";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = true;
             try { Icon = BrandLogo.WindowIcon() ?? System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? ""); } catch { }
@@ -342,7 +342,7 @@ namespace OpenPixel.UI
 
         private static string GetLanguageDisplayLabel(string code)
         {
-            string normalized = OpenPixel.Core.Localization.Normalize(code);
+            string normalized = RustPixel.Core.Localization.Normalize(code);
             foreach (var opt in LanguageOptions)
             {
                 if (string.Equals(opt.Code, normalized, StringComparison.OrdinalIgnoreCase))
@@ -376,10 +376,10 @@ namespace OpenPixel.UI
                 _renderer.DrawRoundedRect(frame, 12.0f, outerBorder, 1.0f);
 
                 // ----------------------------------------------------------------
-                // Top Bar: small logo + bold "OpenPixel" + mono version + close X
+                // Top Bar: small logo + bold "RustPixel" + mono version + close X
                 // ----------------------------------------------------------------
-                DrawOpenPixelBadge(new RectangleF(20.0f, 15.0f, 22.0f, 22.0f), 5.0f, small: true);
-                _renderer.DrawTextStr("OpenPixel", new RectangleF(50.0f, 13.0f, 100.0f, 26.0f), 13.5f, true, textPrimary);
+                DrawRustPixelBadge(new RectangleF(20.0f, 15.0f, 22.0f, 22.0f), 5.0f, small: true);
+                _renderer.DrawTextStr("RustPixel", new RectangleF(50.0f, 13.0f, 100.0f, 26.0f), 13.5f, true, textPrimary);
                 _renderer.DrawTextStr(AppVersionString, new RectangleF(138.0f, 15.0f, 110.0f, 24.0f), 9.5f, false, textMuted, mono: true);
 
                 var closeRect = new RectangleF(lw - 42.0f, 12.0f, 28.0f, 28.0f);
@@ -509,10 +509,10 @@ namespace OpenPixel.UI
             var s = _state.Settings;
 
             // Large 68x68 rounded dark square badge with glossy pill + pixel N
-            DrawOpenPixelBadge(new RectangleF(padX, 66.0f, 68.0f, 68.0f), 16.0f, small: false);
+            DrawRustPixelBadge(new RectangleF(padX, 66.0f, 68.0f, 68.0f), 16.0f, small: false);
 
             // Title & subtitle
-            _renderer.DrawTextStr("Welcome to OpenPixel", new RectangleF(padX, 158.0f, contentW, 34.0f), 22.0f, true, textPrimary);
+            _renderer.DrawTextStr("Welcome to RustPixel", new RectangleF(padX, 158.0f, contentW, 34.0f), 22.0f, true, textPrimary);
             _renderer.DrawTextStr(
                 "It lives at the top centre of your screen. Rest your pointer on it and it opens; move away and it closes.",
                 new RectangleF(padX, 198.0f, contentW, 44.0f), 11.2f, false, textSecondary, noWrap: false);
@@ -552,7 +552,7 @@ namespace OpenPixel.UI
                 new RectangleF(padX, 352.0f, contentW, 26.0f), 10.8f, true, textPrimary, noWrap: false);
 
             _renderer.DrawTextStr(
-                "Settings are one click away: the OpenPixel icon in the notification area, next to the clock.",
+                "Settings are one click away: the RustPixel icon in the notification area, next to the clock.",
                 new RectangleF(padX, 392.0f, contentW, 42.0f), 10.8f, false, textSecondary, noWrap: false);
 
             return pillRect;
@@ -571,7 +571,7 @@ namespace OpenPixel.UI
             _renderer.FillRoundedRect(popupRect, 8.0f, Color.FromArgb(255, 20, 20, 23));
             _renderer.DrawRoundedRect(popupRect, 8.0f, Color.FromArgb(255, 52, 52, 58), 1.0f);
 
-            string activeCode = OpenPixel.Core.Localization.Normalize(_state.Settings.Language);
+            string activeCode = RustPixel.Core.Localization.Normalize(_state.Settings.Language);
 
             for (int i = 0; i < LanguageOptions.Length; ++i)
             {
@@ -595,7 +595,7 @@ namespace OpenPixel.UI
                 {
                     _state.Settings.Language = capturedCode;
                     _langDropdownOpen = false;
-                    OpenPixel.Core.Localization.NotifyLanguageChanged();
+                    RustPixel.Core.Localization.NotifyLanguageChanged();
                     PersistSettingChange();
                 }, accessibleName: opt.Label, accessibleRole: AccessibleRole.RadioButton, toggleState: selected);
             }
@@ -610,14 +610,14 @@ namespace OpenPixel.UI
 
             _renderer.DrawTextStr("Start with Windows?", new RectangleF(padX, 66.0f, contentW, 34.0f), 22.0f, true, textPrimary);
             _renderer.DrawTextStr(
-                "So the island is there every time you sign in. Without it, OpenPixel closes when you restart and stays closed until you open it again.",
+                "So the island is there every time you sign in. Without it, RustPixel closes when you restart and stays closed until you open it again.",
                 new RectangleF(padX, 108.0f, contentW, 44.0f), 11.2f, false, textSecondary, noWrap: false);
 
             DrawDivider(padX, 166.0f, contentW, dividerColor);
 
             float y = 182.0f;
             DrawToggleRow(
-                "Start OpenPixel when you sign in",
+                "Start RustPixel when you sign in",
                 "You can change this any time in Settings, General.",
                 padX, ref y, contentW,
                 s.LaunchAtStartup, "onboarding-startup",
@@ -809,7 +809,7 @@ namespace OpenPixel.UI
         }
 
         // Renders the rounded dark square icon containing the glossy pill + pixelated N logo.
-        private void DrawOpenPixelBadge(RectangleF rect, float radius, bool small)
+        private void DrawRustPixelBadge(RectangleF rect, float radius, bool small)
         {
             Graphics g = _renderer.G;
             using (var path = CreateRoundedPath(rect, radius))

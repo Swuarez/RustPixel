@@ -4,11 +4,11 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
     // IslandTabsRenderer (C# .NET 10)
@@ -1816,7 +1816,7 @@ namespace OpenPixel.UI
                         {
                             var emptyBox = new RectangleF(bodyLeft, bodyTop + 34, bodyW, 92);
                             r.FillRoundedRect(emptyBox, 14, Color.FromArgb(18, 255, 255, 255));
-                            r.DrawTextStr("No reminders yet \u00B7 Synced with OpenPixel Deck", emptyBox, 11.0f, false, theme.TextMuted, hAlign: StringAlignment.Center);
+                            r.DrawTextStr("No reminders yet \u00B7 Synced with RustPixel Deck", emptyBox, 11.0f, false, theme.TextMuted, hAlign: StringAlignment.Center);
                         }
                         else
                         {
@@ -1974,7 +1974,7 @@ namespace OpenPixel.UI
                         ConfigManager.SaveAtomic(state);
                     });
 
-                    // Central floating reminder bell: opens Reminders view synced with OpenPixel Deck
+                    // Central floating reminder bell: opens Reminders view synced with RustPixel Deck
                     float bellCx = bodyLeft + bodyW * 0.5f;
                     float bellCy = slots[0].Bottom + 5.0f;
                     r.FillCircle(bellCx, bellCy, 23.0f, theme.IsLight ? Color.FromArgb(255, 236, 236, 238) : Color.FromArgb(255, 11, 11, 12));
@@ -2574,7 +2574,7 @@ namespace OpenPixel.UI
                         if (!hasLive)
                         {
                             r.DrawTextStr("No phone connected", new RectangleF(phonesCard.X + 12.0f, phonesCard.Y + 30.0f, phonesCard.Width - 24.0f, 20.0f), 12.2f, true, theme.TextPrimary);
-                            r.DrawTextStr("Open OpenPixel Deck on your phone or click Show QR to link.", new RectangleF(phonesCard.X + 12.0f, phonesCard.Y + 50.0f, phonesCard.Width - 24.0f, 30.0f), 10.4f, false, theme.TextMuted, noWrap: false);
+                            r.DrawTextStr("Open RustPixel Deck on your phone or click Show QR to link.", new RectangleF(phonesCard.X + 12.0f, phonesCard.Y + 50.0f, phonesCard.Width - 24.0f, 30.0f), 10.4f, false, theme.TextMuted, noWrap: false);
                         }
                         else
                         {
@@ -3090,7 +3090,7 @@ namespace OpenPixel.UI
                 try
                 {
                     using Stream? s = typeof(IslandTabsRenderer).Assembly
-                        .GetManifestResourceStream("OpenPixel.Island." + name + ".png");
+                        .GetManifestResourceStream("RustPixel.Island." + name + ".png");
                     if (s == null) return null;
                     var bmp = new Bitmap(s);
                     ArtCache[name] = bmp;
@@ -3100,7 +3100,7 @@ namespace OpenPixel.UI
             }
         }
 
-        // The clipboard's file line truncates at the tail ("openpixel-dem…"), the way
+        // The clipboard's file line truncates at the tail ("rustpixel-dem…"), the way
         // the demo's sample card does, rather than preserving the extension.
         private static string EndEllipsis(string name, int maxLength)
         {

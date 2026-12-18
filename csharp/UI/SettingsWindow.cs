@@ -4,15 +4,15 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // ========================================================================
-    // OpenPixel Settings - a calm, spacious menu:
+    // RustPixel Settings - a calm, spacious menu:
     // - Inter typeface (bundled) with a single consistent type scale
     // - Animated navigation pill, hover fades, sliding segmented pills,
     //   springing toggle knobs, eased scrolling and a content fade/slide
@@ -159,8 +159,8 @@ namespace OpenPixel.UI
         private static readonly SearchSettingItem[] SearchCatalog =
         {
             // General
-            new("Language", "Choose the display language for OpenPixel", SettingsCategory.General, "language locale english spanish french german"),
-            new("Run at startup", "Start OpenPixel automatically when signing in to Windows", SettingsCategory.General, "startup boot autostart launch windows login"),
+            new("Language", "Choose the display language for RustPixel", SettingsCategory.General, "language locale english spanish french german"),
+            new("Run at startup", "Start RustPixel automatically when signing in to Windows", SettingsCategory.General, "startup boot autostart launch windows login"),
             new("Draw with the processor", "Software rendering fallback if GPU driver causes black box or flicker", SettingsCategory.General, "cpu processor software render black box flicker gpu"),
             new("Easy Snap (Window Zones)", "Drag any window + hold Shift to snap into custom per-monitor zones", SettingsCategory.General, "easy snap window zones tiling shift layout spacing gap"),
 
@@ -168,7 +168,7 @@ namespace OpenPixel.UI
             new("Shape (Island / Notch)", "Floating island or notch joined to the top edge", SettingsCategory.Appearance, "shape island notch pill style"),
             new("Size & Open size", "Adjust the resting pill size and expanded open notch size", SettingsCategory.Appearance, "size pill open width height scale"),
             new("Idle length & Idle width", "Customize the length and thickness of the slim idle strip (or hide it)", SettingsCategory.Appearance, "idle length width thickness slim line hidden bar"),
-            new("Font size", "Scale text across OpenPixel (80% – 140%)", SettingsCategory.Appearance, "font size text scale bigger smaller readability"),
+            new("Font size", "Scale text across RustPixel (80% – 140%)", SettingsCategory.Appearance, "font size text scale bigger smaller readability"),
             new("Motion speed", "Fluid, balanced, or battery saver spring animations", SettingsCategory.Appearance, "motion animation speed fluid balanced battery"),
             new("Theme & Surface (Liquid Glass / Acrylic)", "Switch between Liquid Glass, Candy Glass, Acrylic, Pure Black, Soft themes", SettingsCategory.Appearance, "theme surface liquid glass acrylic candy frosted dark light rose lavender peach sakura"),
             new("Glass blur", "Adjust Liquid Glass & Acrylic backdrop blur intensity", SettingsCategory.Appearance, "glass blur radius transparency frosted"),
@@ -196,7 +196,7 @@ namespace OpenPixel.UI
             new("Excluded notification apps", "Block notifications from specific apps (Discord, Chrome, Slack...)", SettingsCategory.Panels, "exclude block mute apps notifications"),
 
             // Taskbar
-            new("OpenPixel bottom taskbar", "Custom Liquid Glass taskbar with Start, pinned apps, tray overflow & clock", SettingsCategory.Taskbar, "taskbar bottom bar dock tray overflow arrow"),
+            new("RustPixel bottom taskbar", "Custom Liquid Glass taskbar with Start, pinned apps, tray overflow & clock", SettingsCategory.Taskbar, "taskbar bottom bar dock tray overflow arrow"),
             new("Auto-hide taskbar when maximized", "Hide custom taskbar behind maximized windows", SettingsCategory.Taskbar, "taskbar auto hide maximized"),
             new("Show on every monitor & Window previews", "Multi-monitor taskbar, per-screen apps, hover previews, Win+1-9 shortcuts", SettingsCategory.Taskbar, "taskbar monitor previews win number shortcut"),
 
@@ -206,7 +206,7 @@ namespace OpenPixel.UI
 
             // Wallpaper
             new("Desktop wallpaper picker", "Carousel picker for images & videos with per-monitor screen selector", SettingsCategory.Wallpaper, "wallpaper picker folder carousel monitor screen per screen"),
-            new("Play a live video wallpaper", "Hardware-accelerated looping MP4/MOV/MKV/WebM wallpaper across all monitors", SettingsCategory.Wallpaper, "live video wallpaper mp4 mkv mov webm openplayer multi monitor"),
+            new("Play a live video wallpaper", "Hardware-accelerated looping MP4/MOV/MKV/WebM wallpaper across all monitors", SettingsCategory.Wallpaper, "live video wallpaper mp4 mkv mov webm rustpixelplayer multi monitor"),
             new("Pause wallpaper under maximized windows", "Automatically pause live video when covered by a maximized window or game", SettingsCategory.Wallpaper, "pause video wallpaper covered maximized battery cpu gpu"),
             new("Wallpaper colors (Hue, Saturation, Brightness, Contrast)", "Live color grading sliders for your video wallpaper", SettingsCategory.Wallpaper, "hue saturation brightness contrast color grading wallpaper"),
 
@@ -217,7 +217,7 @@ namespace OpenPixel.UI
             new("Stream chat drawer & OBS recording pill", "Movable Twitch/YouTube chat overlay and live OBS recording timer", SettingsCategory.Streaming, "stream twitch youtube chat obs recording"),
 
             // Gaming
-            new("Fullscreen game overlay & FPS strip", "Show compact telemetry/FPS strip or hide OpenPixel completely in games", SettingsCategory.Gaming, "gaming fps overlay fullscreen strip"),
+            new("Fullscreen game overlay & FPS strip", "Show compact telemetry/FPS strip or hide RustPixel completely in games", SettingsCategory.Gaming, "gaming fps overlay fullscreen strip"),
 
             // AI Agents
             new("Coding agent monitor (AI tokens)", "Track Claude Code, Codex, and Antigravity live & all-time token usage", SettingsCategory.AiAgents, "ai agents claude codex antigravity tokens usage tracker"),
@@ -230,7 +230,7 @@ namespace OpenPixel.UI
 
             // Shortcuts
             new("Quick Start launcher (Alt + Space)", "Raycast-style Rust command palette for apps, math, units & clipboard", SettingsCategory.Keys, "quick start raycast launcher alt space calculator"),
-            new("Global shortcuts", "Customize keyboard hotkeys for OpenPixel actions", SettingsCategory.Keys, "shortcuts hotkeys keybindings keyboard"),
+            new("Global shortcuts", "Customize keyboard hotkeys for RustPixel actions", SettingsCategory.Keys, "shortcuts hotkeys keybindings keyboard"),
 
             // Accessibility
             new("Higher contrast & Reduce motion", "Stronger borders, snap transitions without spring bounce, notice duration", SettingsCategory.Accessibility, "accessibility contrast reduce motion notice duration"),
@@ -282,7 +282,7 @@ namespace OpenPixel.UI
             _onSettingsChanged = onSettingsChanged;
             _onOpenIslandPreview = onOpenIslandPreview;
             _onOpenOnboarding = onOpenOnboarding;
-            Text = $"OpenPixel {AutoUpdater.CurrentVersion} Settings";
+            Text = $"RustPixel {AutoUpdater.CurrentVersion} Settings";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             try { Icon = BrandLogo.WindowIcon() ?? System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? ""); } catch { }
@@ -1021,9 +1021,9 @@ namespace OpenPixel.UI
                     if (glassThisFrame && PerfFramesWithGlass == 1) PerfFirstFrameGlass = true;
                 }
 
-                // Top chrome bar: brand mark badge + bold OpenPixel + mono version + close X
+                // Top chrome bar: brand mark badge + bold RustPixel + mono version + close X
                 DrawTopBarBadge(new RectangleF(18, 12, 22, 22));
-                _renderer.DrawTextStr("OpenPixel", new RectangleF(48, 10, 96, 26), 13.0f, true, Color.FromArgb(255, 245, 245, 247));
+                _renderer.DrawTextStr("RustPixel", new RectangleF(48, 10, 96, 26), 13.0f, true, Color.FromArgb(255, 245, 245, 247));
                 _renderer.DrawTextStr(AppVersionString, new RectangleF(134, 12, 92, 24), 9.0f, false, Color.FromArgb(255, 120, 120, 126), mono: true);
 
                 // Window buttons: maximize/restore sits beside close so the borderless window is still obvious to resize.
@@ -1421,8 +1421,8 @@ namespace OpenPixel.UI
                         Slider("Glass clarity", $"{Math.Clamp(s.GlassClarity, 0, 100)}%", paneX + 16, ref cy, paneW - 32, Math.Clamp(s.GlassClarity, 0, 100) / 100.0f, "clarity", contentTheme, n =>
                         {
                             s.GlassClarity = Math.Clamp((int)MathF.Round(n * 100.0f), 0, 100);
-                            OpenPixel.Rendering.SkiaLiquidGlass.GlassClarity = s.GlassClarity;
-                            OpenPixel.Rendering.SkiaLiquidGlass.InvalidateBackdrop();
+                            RustPixel.Rendering.SkiaLiquidGlass.GlassClarity = s.GlassClarity;
+                            RustPixel.Rendering.SkiaLiquidGlass.InvalidateBackdrop();
                             NotifyChanged();
                         });
 
@@ -1438,7 +1438,7 @@ namespace OpenPixel.UI
                         _renderer.DrawTextStr("Font", new RectangleF(paneX + 16, cy + 4, paneW - 32, 20), 11.4f, true, contentTheme.TextPrimary);
                         cy += 24.0f;
                         _renderer.DrawTextStr(
-                            "The letters the island, the taskbar and this window write in. Every one writes all of OpenPixel's languages; numbers keep their own even-width font.",
+                            "The letters the island, the taskbar and this window write in. Every one writes all of RustPixel's languages; numbers keep their own even-width font.",
                             new RectangleF(paneX + 16, cy, paneW - 32, 34), 9.4f, false, contentTheme.TextMuted, noWrap: false);
                         cy += 38.0f;
                         var fontBox = new RectangleF(paneX + 16, cy, Math.Min(paneW - 32, 360.0f), 68.0f);
@@ -1490,7 +1490,7 @@ namespace OpenPixel.UI
                         cy = py + 14.0f;
                         Segmented("Progress bar", "Scrub bar animation", paneX + 16, ref cy, paneW - 32,
                             new[] { "Wave", "Pixels", "Comet", "Shape", "Simple", "Hearts" }, (int)s.ProgressBar, "bar", contentTheme,
-                            idx => { s.ProgressBar = (OpenPixel.Core.ProgressBarStyle)idx; NotifyChanged(); });
+                            idx => { s.ProgressBar = (RustPixel.Core.ProgressBarStyle)idx; NotifyChanged(); });
                         Segmented("Visualizer", "Closed pill equaliser style", paneX + 16, ref cy, paneW - 32,
                             new[] { "Pixels", "Bars" }, (int)s.Visualizer, "viz", contentTheme,
                             idx => { s.Visualizer = (VisualizerStyle)idx; NotifyChanged(); });
@@ -1572,7 +1572,7 @@ namespace OpenPixel.UI
                                 WindowsSystemHooks.ApplyDemoMusicMockup(_state);
                                 NotifyChanged();
                             });
-                        ToggleCard("Hide from screenshots and recordings", "Optional privacy mode: hides OpenPixel windows from screenshots, OBS, and screen shares when enabled (off by default).", paneX, ref py, paneW,
+                        ToggleCard("Hide from screenshots and recordings", "Optional privacy mode: hides RustPixel windows from screenshots, OBS, and screen shares when enabled (off by default).", paneX, ref py, paneW,
                             s.HideFromScreenshots, "hideshots", cardBg, hairline, contentTheme, () =>
                             {
                                 s.HideFromScreenshots = !s.HideFromScreenshots;
@@ -1792,7 +1792,7 @@ namespace OpenPixel.UI
                         Section("GENERAL", paneX, ref py, contentTheme);
                         FlatToggleRow(
                             "Run at startup",
-                            "Start OpenPixel when you sign in to Windows.",
+                            "Start RustPixel when you sign in to Windows.",
                             paneX, ref py, paneW, s.LaunchAtStartup, "startup", contentTheme, 58.0f, true,
                             () =>
                             {
@@ -1803,7 +1803,7 @@ namespace OpenPixel.UI
 
                         FlatToggleRow(
                             "Draw with the processor",
-                            "If a black box shows around the island, or it flickers, your graphics card's driver is the likely cause: the processor draws OpenPixel instead. It uses a little more of the processor. Takes effect the next time OpenPixel starts (quit it from the tray and open it again).",
+                            "If a black box shows around the island, or it flickers, your graphics card's driver is the likely cause: the processor draws RustPixel instead. It uses a little more of the processor. Takes effect the next time RustPixel starts (quit it from the tray and open it again).",
                             paneX, ref py, paneW, s.DrawWithProcessor, "cpu", contentTheme, 96.0f, true,
                             () => { s.DrawWithProcessor = !s.DrawWithProcessor; NotifyChanged(); });
 
@@ -1911,10 +1911,10 @@ namespace OpenPixel.UI
 
                     case SettingsCategory.Taskbar:
                     {
-                        Section("OPENPIXEL TASKBAR", paneX, ref py, contentTheme);
+                        Section("RUSTPIXEL TASKBAR", paneX, ref py, contentTheme);
                         FlatToggleRow(
-                            "OpenPixel taskbar",
-                            "A notch along the bottom of your main screen in place of Windows' taskbar, in the island's look: Start, your pinned and open apps, the song playing and the timer, the tray, quick settings and the clock. Right-click an app to pin it. Windows' taskbar comes back as it was when you turn this off or OpenPixel closes.",
+                            "RustPixel taskbar",
+                            "A notch along the bottom of your main screen in place of Windows' taskbar, in the island's look: Start, your pinned and open apps, the song playing and the timer, the tray, quick settings and the clock. Right-click an app to pin it. Windows' taskbar comes back as it was when you turn this off or RustPixel closes.",
                             paneX, ref py, paneW, s.BottomTaskbarEnabled, "tb-master", contentTheme, 108.0f, true,
                             () =>
                             {
@@ -1961,7 +1961,7 @@ namespace OpenPixel.UI
 
                         FlatToggleRow(
                             "Hide over maximized windows",
-                            "Maximized windows get the whole screen, and OpenPixel's taskbar steps aside while one is in front. Push the pointer to the bottom edge to bring it back. Off, windows stop above the taskbar.",
+                            "Maximized windows get the whole screen, and RustPixel's taskbar steps aside while one is in front. Push the pointer to the bottom edge to bring it back. Off, windows stop above the taskbar.",
                             paneX, ref py, paneW, s.TaskbarAutoHideMaximized, "tb-autohide", contentTheme, 82.0f, tbOn,
                             () =>
                             {
@@ -1983,7 +1983,7 @@ namespace OpenPixel.UI
 
                         FlatToggleRow(
                             "Windows key + number opens the taskbar's apps",
-                            "Win+1 to Win+9, and Win+0, bring forward the app at that place on OpenPixel's taskbar.",
+                            "Win+1 to Win+9, and Win+0, bring forward the app at that place on RustPixel's taskbar.",
                             paneX, ref py, paneW, s.TaskbarWinNumberHotkeys, "tb-winnum", contentTheme, 68.0f, tbOn,
                             () =>
                             {
@@ -2044,7 +2044,7 @@ namespace OpenPixel.UI
                             AccentButton("+ Add app", paneX + paneW - 108, py + 2, 108, contentTheme, () =>
                             {
                                 string app = TextPromptForm.Ask(_state, "Exclude notification app",
-                                    "Enter the app name to mute in OpenPixel notifications (e.g. Discord, Slack, Chrome):", "");
+                                    "Enter the app name to mute in RustPixel notifications (e.g. Discord, Slack, Chrome):", "");
                                 if (!string.IsNullOrWhiteSpace(app))
                                 {
                                     string clean = app.Trim();
@@ -2324,7 +2324,7 @@ namespace OpenPixel.UI
                     case SettingsCategory.Gaming:
                     {
                         Section("FULLSCREEN GAME OVERLAY", paneX, ref py, contentTheme);
-                        ToggleCard("Enable game overlay", "Off hides OpenPixel completely in fullscreen games", paneX, ref py, paneW,
+                        ToggleCard("Enable game overlay", "Off hides RustPixel completely in fullscreen games", paneX, ref py, paneW,
                             s.GameOverlayMasterEnabled, "overlay", cardBg, hairline, contentTheme, () =>
                             {
                                 s.GameOverlayMasterEnabled = !s.GameOverlayMasterEnabled;
@@ -2590,7 +2590,7 @@ namespace OpenPixel.UI
                         Section("QUICK START (RAYCAST-STYLE LAUNCHER)", paneX, ref py, contentTheme);
                         FlatToggleRow(
                             "Enable Quick Start",
-                            "Rust-accelerated instant app launcher, calculator, unit converter, clipboard search, and window commands following your OpenPixel theme. Default shortcut: Alt + Space.",
+                            "Rust-accelerated instant app launcher, calculator, unit converter, clipboard search, and window commands following your RustPixel theme. Default shortcut: Alt + Space.",
                             paneX, ref py, paneW, s.QuickStartEnabled, "qs-enable", contentTheme, 74.0f, true,
                             () =>
                             {
@@ -2642,13 +2642,13 @@ namespace OpenPixel.UI
                     case SettingsCategory.About:
                     {
                         _versionAnchorRect = RectangleF.Empty;
-                        Section($"OPENPIXEL {AutoUpdater.CurrentVersion}", paneX, ref py, contentTheme);
+                        Section($"RUSTPIXEL {AutoUpdater.CurrentVersion}", paneX, ref py, contentTheme);
                         float aboutH = CardHeight(26.0f, 56.0f, 42.0f);
                         Card(py, aboutH, paneX, paneW, cardBg, hairline);
                         float cy = py + 16.0f;
-                        _renderer.DrawTextStr("OpenPixel for Windows 10 & 11", new RectangleF(paneX + 16, cy, paneW - 32, 24), 13.0f, true, contentTheme.TextPrimary);
+                        _renderer.DrawTextStr("RustPixel for Windows 10 & 11", new RectangleF(paneX + 16, cy, paneW - 32, 24), 13.0f, true, contentTheme.TextPrimary);
                         cy += 26.0f;
-                        _renderer.DrawTextStr("Zero accounts, zero telemetry, zero ads. Inter typeface by Rasmus Andersson (OFL).\nAndroid companion: OpenPixel Deck.", new RectangleF(paneX + 16, cy, paneW - 32, 44), 10.5f, false, contentTheme.TextMuted, noWrap: false);
+                        _renderer.DrawTextStr("Zero accounts, zero telemetry, zero ads. Inter typeface by Rasmus Andersson (OFL).\nAndroid companion: RustPixel Deck.", new RectangleF(paneX + 16, cy, paneW - 32, 44), 10.5f, false, contentTheme.TextMuted, noWrap: false);
                         cy += 56.0f;
                         AccentButton("Save diagnostic report", paneX + 16, cy, 200, contentTheme, () =>
                         {

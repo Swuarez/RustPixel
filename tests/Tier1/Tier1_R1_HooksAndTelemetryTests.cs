@@ -6,12 +6,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier1;
+namespace RustPixel.E2E.Tests.Tier1;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier1_R1_HooksAndTelemetryTests
 {
     private readonly E2ETestSessionFixture _fixture;
@@ -23,8 +23,8 @@ public sealed class Tier1_R1_HooksAndTelemetryTests
 
     private static string? SeedPairedDeckDeviceIfEnabled(string token)
     {
-        string path = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "paired_deck_devices.json");
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
+        string path = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "paired_deck_devices.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
         string? prior = File.Exists(path) ? File.ReadAllText(path) : null;
         var arr = new JsonArray
         {
@@ -119,8 +119,8 @@ public sealed class Tier1_R1_HooksAndTelemetryTests
     {
         using var guard = new StateBackupGuard();
         SettingsJsonHelper.ResetToCleanSettings();
-        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
-        string remindersPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "reminders.json");
+        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
+        string remindersPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "reminders.json");
         if (File.Exists(pinsPath)) File.Delete(pinsPath);
         if (File.Exists(remindersPath)) File.Delete(remindersPath);
 
@@ -148,7 +148,7 @@ public sealed class Tier1_R1_HooksAndTelemetryTests
     {
         using var guard = new StateBackupGuard();
         const string token = "e2e_f01_token_value_123456";
-        string pairedPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "paired_deck_devices.json");
+        string pairedPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "paired_deck_devices.json");
         string? origPaired = null;
 
         SettingsJsonHelper.ResetToCleanSettings(s => s["PcDeckEnabled"] = true);
@@ -238,9 +238,9 @@ public sealed class Tier1_R1_HooksAndTelemetryTests
         await Task.Delay(1200);
 
         (float afterScalar, bool afterMuted, _) = ProcessAndWindowDriver.GetSystemMasterVolumeAndMute();
-        Assert.True(afterMuted, "OpenPixel startup MUST NOT unmute an already-muted system master volume.");
+        Assert.True(afterMuted, "RustPixel startup MUST NOT unmute an already-muted system master volume.");
         Assert.InRange(MathF.Abs(afterScalar - beforeScalar), 0.0f, 0.03f);
-        Assert.False(session.Process.HasExited, "OpenPixel exited unexpectedly during muted startup.");
+        Assert.False(session.Process.HasExited, "RustPixel exited unexpectedly during muted startup.");
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public sealed class Tier1_R1_HooksAndTelemetryTests
         using var audioScope = ProcessAndWindowDriver.CaptureAndRestoreAudioScope();
         using var guard = new StateBackupGuard();
         const string token = "e2e_f02_token_value_123456";
-        string pairedPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "paired_deck_devices.json");
+        string pairedPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "paired_deck_devices.json");
         SettingsJsonHelper.ResetToCleanSettings(s => s["PcDeckEnabled"] = true);
         string? origPaired = SeedPairedDeckDeviceIfEnabled(token);
 
@@ -353,7 +353,7 @@ public sealed class Tier1_R1_HooksAndTelemetryTests
         using var client = new LoopbackAndDeckClient();
         HttpCallResult root = await client.GetLoopbackRootAsync();
         Assert.Equal(200, root.StatusCode);
-        Assert.False(session.Process.HasExited, "OpenPixel crashed on monitor brightness probe.");
+        Assert.False(session.Process.HasExited, "RustPixel crashed on monitor brightness probe.");
     }
 
     [Fact]

@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public static class FeatureActions
     {
@@ -188,7 +188,7 @@ namespace OpenPixel.UI
             private string _copyLabel = "Copy the address";
 
             public DiscordWizardDialog(GlobalAppState state)
-                : base(state, "Turn on Discord in OpenPixel", "One time only. About one minute. No token hunting.", 560, 700)
+                : base(state, "Turn on Discord in RustPixel", "One time only. About one minute. No token hunting.", 560, 700)
             {
                 _cid = AddInput(_cidWell, state.Settings.DiscordClientId ?? "", secret: false, placeholder: "Client ID");
                 string existingSecret = CredentialStore.Read(FeatureCredentialTargets.DiscordClientSecret);
@@ -201,7 +201,7 @@ namespace OpenPixel.UI
 
             protected override void PaintBody()
             {
-                Renderer.DrawTextStr("1.  " + Localization.T("Open the Discord page, click New Application, and name it OpenPixel."),
+                Renderer.DrawTextStr("1.  " + Localization.T("Open the Discord page, click New Application, and name it RustPixel."),
                     new RectangleF(24, 92, 512, 34), 10.2f, false, Theme.TextPrimary, noWrap: false);
                 DrawButton("disc-open", new RectangleF(40, 128, 200, 32), "Open the Discord page", false,
                     OpenDiscordDeveloper, "Open the Discord page");

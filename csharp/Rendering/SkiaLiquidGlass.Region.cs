@@ -8,9 +8,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenPixel.Services;
+using RustPixel.Services;
 
-namespace OpenPixel.Rendering
+namespace RustPixel.Rendering
 {
     // ========================================================================
     // Glass backdrop = the real screen area behind the island.
@@ -111,7 +111,7 @@ namespace OpenPixel.Rendering
             // pixels: that wait is what froze the island before.
             // NEVER call PrintWindow or walk windows while a fullscreen game is active:
             // PrintWindow on a DirectX/Vulkan game stalls the GPU swapchain and drops FPS.
-            if (OpenPixel.Core.GlobalAppState.Instance?.IsFullscreenGameActive == true) return false;
+            if (RustPixel.Core.GlobalAppState.Instance?.IsFullscreenGameActive == true) return false;
             if (WindowsSystemHooks.IsShelfDragActive) return false;
             if (BackdropFrozen) return true;   // keep the last good picture
 

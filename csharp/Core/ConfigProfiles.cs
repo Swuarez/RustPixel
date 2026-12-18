@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace OpenPixel.Core
+namespace RustPixel.Core
 {
     // A named look. The look is stored as the same short text the user shares, so
     // a profile and the text pasted into Discord can never mean two things.
@@ -35,7 +35,7 @@ namespace OpenPixel.Core
         // The error strings double as the text the user sees, so they pass
         // through Localization.T like every other string.
         public const string ErrNotAConfig = "This text is not a config.";
-        public const string ErrNewerVersion = "This config is from a newer OpenPixel.";
+        public const string ErrNewerVersion = "This config is from a newer RustPixel.";
         public const string ErrNoSettings = "This config has no settings.";
         public const string ErrNameEmpty = "Give the profile a name.";
         public const string ErrNameUsed = "That name is already used.";

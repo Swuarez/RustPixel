@@ -4,9 +4,9 @@ using System.Drawing;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using OpenPixel.Services;
+using RustPixel.Services;
 
-namespace OpenPixel.Core
+namespace RustPixel.Core
 {
     // ========================================================================
     // User Settings Schema (10 Categories, Liquid Glass Default Out of the Box)
@@ -753,7 +753,7 @@ namespace OpenPixel.Core
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (!string.IsNullOrEmpty(localAppData))
                 {
-                    string dir = Path.Combine(localAppData, "OpenPixel");
+                    string dir = Path.Combine(localAppData, "RustPixel");
                     Directory.CreateDirectory(dir);
                     string probe = Path.Combine(dir, ".write_probe");
                     File.WriteAllText(probe, "ok");
@@ -763,7 +763,7 @@ namespace OpenPixel.Core
             }
             catch { }
 
-            string fallback = Path.Combine(AppContext.BaseDirectory, "OpenPixelData");
+            string fallback = Path.Combine(AppContext.BaseDirectory, "RustPixelData");
             Directory.CreateDirectory(fallback);
             return fallback;
         }
@@ -786,7 +786,7 @@ namespace OpenPixel.Core
                 string pics = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
                 if (!string.IsNullOrEmpty(pics))
                 {
-                    string cap = Path.Combine(pics, "OpenPixel Captures");
+                    string cap = Path.Combine(pics, "RustPixel Captures");
                     Directory.CreateDirectory(cap);
                     return cap;
                 }
@@ -811,13 +811,13 @@ namespace OpenPixel.Core
                     if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
                         exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
                     if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
-                        exe = Path.Combine(AppContext.BaseDirectory, "OpenPixel.exe");
+                        exe = Path.Combine(AppContext.BaseDirectory, "RustPixel.exe");
                     if (!string.IsNullOrWhiteSpace(exe) && File.Exists(exe))
-                        key.SetValue("OpenPixel", "\"" + exe + "\"");
+                        key.SetValue("RustPixel", "\"" + exe + "\"");
                 }
                 else
                 {
-                    key.DeleteValue("OpenPixel", false);
+                    key.DeleteValue("RustPixel", false);
                 }
             }
             catch { }
@@ -830,13 +830,13 @@ namespace OpenPixel.Core
                 string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
                 if (!string.IsNullOrEmpty(appData))
                 {
-                    string dir = Path.Combine(appData, "OpenPixel");
+                    string dir = Path.Combine(appData, "RustPixel");
                     Directory.CreateDirectory(dir);
-                    return Path.Combine(dir, "openpixel.log");
+                    return Path.Combine(dir, "rustpixel.log");
                 }
             }
             catch { }
-            return Path.Combine(GetAppDataDirectory(), "openpixel.log");
+            return Path.Combine(GetAppDataDirectory(), "rustpixel.log");
         }
 
         public static void InitializeDefaults(GlobalAppState state)

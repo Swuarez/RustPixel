@@ -7,13 +7,13 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using OpenPixel.Core;
+using RustPixel.Core;
 using SkiaSharp;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Real file conversion backend:
     // - Images: PNG, JPG, JPEG, ICO (valid PNG-in-ICO), WEBP (SkiaSharp), BMP, GIF
@@ -99,7 +99,7 @@ namespace OpenPixel.Services
                     if (!string.IsNullOrEmpty(srcDir) && Directory.Exists(srcDir))
                         return srcDir;
                 }
-                folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OpenPixel Conversions");
+                folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "RustPixel Conversions");
             }
             try { Directory.CreateDirectory(folder); } catch { }
             return folder;
@@ -178,7 +178,7 @@ namespace OpenPixel.Services
                     string candidate = Path.Combine(dir.Trim(), "ffmpeg.exe");
                     if (File.Exists(candidate)) return candidate;
                 }
-                string localTool = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenPixel", "tools", "ffmpeg.exe");
+                string localTool = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPixel", "tools", "ffmpeg.exe");
                 if (File.Exists(localTool)) return localTool;
                 string wingetLinks = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links", "ffmpeg.exe");
                 if (File.Exists(wingetLinks)) return wingetLinks;
@@ -592,7 +592,7 @@ namespace OpenPixel.Services
 
                 if (ext == ".webp")
                 {
-                    string tempPng = Path.Combine(Path.GetTempPath(), "openpixel-convert-" + Guid.NewGuid().ToString("N") + ".png");
+                    string tempPng = Path.Combine(Path.GetTempPath(), "rustpixel-convert-" + Guid.NewGuid().ToString("N") + ".png");
                     resized.Save(tempPng, ImageFormat.Png);
                     try
                     {
@@ -722,7 +722,7 @@ namespace OpenPixel.Services
         {
             if (!Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase))
                 return path;
-            string temp = Path.Combine(Path.GetTempPath(), "openpixel-src-" + Guid.NewGuid().ToString("N") + ".png");
+            string temp = Path.Combine(Path.GetTempPath(), "rustpixel-src-" + Guid.NewGuid().ToString("N") + ".png");
             using var input = File.OpenRead(path);
             using var bitmap = SKBitmap.Decode(input);
             if (bitmap == null) throw new InvalidOperationException("This WebP image could not be decoded.");

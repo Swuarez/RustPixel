@@ -18,8 +18,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 using Windows.ApplicationModel;
 using Windows.Devices.Radios;
 using Windows.Graphics.Imaging;
@@ -27,7 +27,7 @@ using Windows.Media.Control;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     public static partial class WindowsSystemHooks
     {
@@ -578,7 +578,7 @@ namespace OpenPixel.Services
                         catch { Interlocked.Increment(ref ShelfClipboardFails); }
                         finally { try { job.Done?.Set(); } catch { } }
                     }
-                }) { IsBackground = true, Name = "OpenPixelShelfClipboard" };
+                }) { IsBackground = true, Name = "RustPixelShelfClipboard" };
                 try { worker.SetApartmentState(ApartmentState.STA); } catch { }
                 worker.Start();
                 _shelfClipThread = worker;
@@ -673,7 +673,7 @@ namespace OpenPixel.Services
         {
             try
             {
-                // Freeze glass and switch all OpenPixel windows to WDA_NONE BEFORE launching
+                // Freeze glass and switch all RustPixel windows to WDA_NONE BEFORE launching
                 // the real Windows Snipping Tool (ms-screenclip:) so the notch & widgets stay visible!
                 lock (state.SyncRoot) { state.Settings.ScreenshotModeBypass = true; }
                 ApplyCaptureAffinityToOwnedWindows(state);
@@ -779,7 +779,7 @@ namespace OpenPixel.Services
                 _recThread = new Thread(() => RecordScreenLoop(state, bounds.Left, bounds.Top, srcW, srcH, width, height, outPath))
                 {
                     IsBackground = true,
-                    Name = "OpenPixelScreenRecorder"
+                    Name = "RustPixelScreenRecorder"
                 };
                 _recThread.SetApartmentState(ApartmentState.MTA);
                 _recThread.Start();
@@ -1041,7 +1041,7 @@ namespace OpenPixel.Services
             try
             {
                 string logPath = ConfigManager.GetDiagnosticLogPath();
-                string report = $"OpenPixel {AutoUpdater.CurrentVersion} Diagnostic Report\nGenerated: {DateTime.Now:O}\n" +
+                string report = $"RustPixel {AutoUpdater.CurrentVersion} Diagnostic Report\nGenerated: {DateTime.Now:O}\n" +
                                 $"OS: {Environment.OSVersion}\nTheme: {state.Settings.Theme}\n" +
                                 $"Blur: {state.Settings.GlassBlurRadius}px\nDrawWithProcessor: {state.Settings.DrawWithProcessor}\n" +
                                 $"GPU Available: {state.Telemetry.GpuPercentAvailable} ({state.Telemetry.GpuPercent:F1}%)\n" +
@@ -1051,7 +1051,7 @@ namespace OpenPixel.Services
                 string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if (!string.IsNullOrEmpty(desktop))
                 {
-                    File.WriteAllText(Path.Combine(desktop, "OpenPixel-Report.txt"), report);
+                    File.WriteAllText(Path.Combine(desktop, "RustPixel-Report.txt"), report);
                 }
             }
             catch { }

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenPixel.Core
+namespace RustPixel.Core
 {
     public enum NotchInputKind
     {

@@ -18,8 +18,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 using Windows.ApplicationModel;
 using Windows.Devices.Radios;
 using Windows.Graphics.Imaging;
@@ -27,7 +27,7 @@ using Windows.Media.Control;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     public static partial class WindowsSystemHooks
     {
@@ -809,7 +809,7 @@ namespace OpenPixel.Services
                     isDesktopOrShellClass ||
                     isDesktopContextMenu ||
                     isExplorerDesktop ||
-                    fgExe.Equals("OpenPixel.exe", StringComparison.OrdinalIgnoreCase) ||
+                    fgExe.Equals("RustPixel.exe", StringComparison.OrdinalIgnoreCase) ||
                     fgExe.Equals("SearchHost.exe", StringComparison.OrdinalIgnoreCase) ||
                     fgExe.Equals("ShellExperienceHost.exe", StringComparison.OrdinalIgnoreCase) ||
                     fgExe.Equals("StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase) ||
@@ -824,7 +824,7 @@ namespace OpenPixel.Services
                 }
                 else if (isOwnProcess || isDesktopContextMenu || isExplorerDesktop ||
                          fgClass == "Shell_TrayWnd" || fgClass == "Shell_SecondaryTrayWnd" ||
-                         fgExe.Equals("OpenPixel.exe", StringComparison.OrdinalIgnoreCase))
+                         fgExe.Equals("RustPixel.exe", StringComparison.OrdinalIgnoreCase))
                 {
                     // Interacting with the notch itself, the taskbar, or right-clicking the desktop
                     // preserves whether the user is on the Home Screen vs over an app window.
@@ -909,7 +909,7 @@ namespace OpenPixel.Services
                 lock (state.SyncRoot) state.IsAnyFullscreenApp = false;
             }
 
-            // If foreground is on another monitor, or is Start Menu / Search / Windows Taskbar / OpenPixel Taskbar,
+            // If foreground is on another monitor, or is Start Menu / Search / Windows Taskbar / RustPixel Taskbar,
             // preserve auto-hide whenever a visible maximized app is still covering the notch's monitor!
             if (!isForegroundMaximized && !desktopForeground)
             {
@@ -926,7 +926,7 @@ namespace OpenPixel.Services
             else if (_fullscreenLatchHwnd != IntPtr.Zero)
             {
                 bool fgIsDifferentRealApp = fgWnd != IntPtr.Zero && fgWnd != _fullscreenLatchHwnd && !desktopForeground &&
-                    !fgExe.Equals("OpenPixel.exe", StringComparison.OrdinalIgnoreCase) &&
+                    !fgExe.Equals("RustPixel.exe", StringComparison.OrdinalIgnoreCase) &&
                     !fgExe.Equals("SearchHost.exe", StringComparison.OrdinalIgnoreCase) &&
                     !fgExe.Equals("StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase) &&
                     !fgExe.Equals("ShellExperienceHost.exe", StringComparison.OrdinalIgnoreCase);

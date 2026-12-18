@@ -4,11 +4,11 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public static partial class IslandTabsRenderer
     {
@@ -50,7 +50,7 @@ namespace OpenPixel.UI
 
             switch (state.Settings.ProgressBar)
             {
-                case OpenPixel.Core.ProgressBarStyle.Simple:
+                case RustPixel.Core.ProgressBarStyle.Simple:
                 {
                     float h = 4.0f + 4.0f * hover;
                     r.FillRoundedRect(new RectangleF(barLeft, barY - h * 0.5f, barWidth, h), h * 0.5f, white15);
@@ -58,7 +58,7 @@ namespace OpenPixel.UI
                         r.FillRoundedRect(new RectangleF(barLeft, barY - h * 0.5f, Math.Max(h, head - barLeft), h), h * 0.5f, strong);
                     break;
                 }
-                case OpenPixel.Core.ProgressBarStyle.Pixels:
+                case RustPixel.Core.ProgressBarStyle.Pixels:
                 {
                     float step = 4.5f, px = 3.0f;
                     int n = (int)MathF.Floor(barWidth / step) + 1, headK = -1, headStack = 1;
@@ -88,7 +88,7 @@ namespace OpenPixel.UI
                     }
                     break;
                 }
-                case OpenPixel.Core.ProgressBarStyle.Comet:
+                case RustPixel.Core.ProgressBarStyle.Comet:
                 {
                     float ch = 3.0f + 3.0f * hover;
                     r.FillRoundedRect(new RectangleF(barLeft, barY - ch * 0.5f, barWidth, ch), ch * 0.5f, Color.FromArgb(31, 255, 255, 255));
@@ -113,9 +113,9 @@ namespace OpenPixel.UI
                         (3.4f + 1.6f * hover) * (1.0f + 0.3f * beat) * 2.0f);
                     break;
                 }
-                case OpenPixel.Core.ProgressBarStyle.SongShape:
+                case RustPixel.Core.ProgressBarStyle.SongShape:
                 {
-                    float[] bars = SongShapeBars(state.Media.HasSession ? state.Media.Title : "OpenPixel");
+                    float[] bars = SongShapeBars(state.Media.HasSession ? state.Media.Title : "RustPixel");
                     int cnt = bars.Length;
                     float st = barWidth / cnt, bw = Math.Max(1.6f, st - 1.4f);
                     float reach = r.IsHovered(barBox, state.PointerDipX, state.PointerDipY) ? state.PointerDipX : -1.0f;
@@ -131,7 +131,7 @@ namespace OpenPixel.UI
                     }
                     break;
                 }
-                case OpenPixel.Core.ProgressBarStyle.Hearts:
+                case RustPixel.Core.ProgressBarStyle.Hearts:
                 {
                     int n2 = Math.Max(2, (int)MathF.Floor(barWidth / 11.0f));
                     float gap = barWidth / (n2 - 1);

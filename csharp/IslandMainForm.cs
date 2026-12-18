@@ -10,13 +10,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
-using OpenPixel.UI;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
+using RustPixel.UI;
 
-namespace OpenPixel
+namespace RustPixel
 {
     public sealed partial class IslandMainForm : Form
     {
@@ -84,7 +84,7 @@ namespace OpenPixel
         public const string RadialConverterHotkeySpec = "Ctrl+Alt+Space";
 
         protected override AccessibleObject CreateAccessibilityInstance() =>
-            new GlassFormAccessibleObject(this, "OpenPixel island", () => _renderer.HitRegions,
+            new GlassFormAccessibleObject(this, "RustPixel island", () => _renderer.HitRegions,
                 () => _focusId, () => K, RequestKeyboardFocusFromAccessibility);
 
         private void RequestKeyboardFocusFromAccessibility(string id)
@@ -196,7 +196,7 @@ namespace OpenPixel
         {
             MainThreadId = WindowsSystemHooks.CurrentOsThreadId();
             _forceOnboarding = forceOnboarding;
-            Text = $"OpenPixel {AutoUpdater.CurrentVersion}";
+            Text = $"RustPixel {AutoUpdater.CurrentVersion}";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -339,7 +339,7 @@ namespace OpenPixel
                 try { DiscordService.AutoConnectIfConfigured(_state); } catch { }
             });
 
-            // Seamless GitHub Releases auto-updater: downloads & swaps OpenPixel.exe automatically
+            // Seamless GitHub Releases auto-updater: downloads & swaps RustPixel.exe automatically
             if (!Dbg.Off("updater")) AutoUpdater.StartBackgroundLoop(
                 _state,
                 () =>
@@ -529,7 +529,7 @@ namespace OpenPixel
                         }
                     }
                 }
-                // During fullscreen games, throttle telemetry to 750ms (~1.3Hz) so OpenPixel
+                // During fullscreen games, throttle telemetry to 750ms (~1.3Hz) so RustPixel
                 // causes zero CPU/DWM frame-pacing stutter in DirectX/Vulkan games.
                 bool liveSensors = _state.Sensors.MicActive || _state.IsRecordingScreen ||
                                    _state.ObsRecordingActive || _state.ToastActive ||
@@ -640,7 +640,7 @@ namespace OpenPixel
             _trayMenu = trayMenu;
             foreach (string key in TrayMenuKeys)
             {
-                if (key == "Quit OpenPixel") trayMenu.Items.Add(new ToolStripSeparator());
+                if (key == "Quit RustPixel") trayMenu.Items.Add(new ToolStripSeparator());
                 AddTrayItem(trayMenu, key, TrayHandler(key));
             }
             // The menu is built once, so it must re-read its text when the language changes.
@@ -656,7 +656,7 @@ namespace OpenPixel
             _trayIcon = new NotifyIcon
             {
                 Icon = BrandLogo.TrayIcon() ?? SystemIcons.Application,
-                Text = $"OpenPixel {AutoUpdater.CurrentVersion} (Liquid Glass)",
+                Text = $"RustPixel {AutoUpdater.CurrentVersion} (Liquid Glass)",
                 ContextMenuStrip = trayMenu,
                 Visible = true
             };
@@ -674,13 +674,13 @@ namespace OpenPixel
         // never drift apart.
         private static readonly string[] TrayMenuKeys =
         {
-            "OpenPixel {0} Settings",
+            "RustPixel {0} Settings",
             "Quick Start (Alt+Space)",
             "Desktop Wallpaper Picker (Ctrl+Alt+W)",
             "Welcome setup",
             "Pin Desktop Day Clock",
             "Toggle Live Video Wallpaper",
-            "Quit OpenPixel"
+            "Quit RustPixel"
         };
 
         private void AddTrayItem(ContextMenuStrip menu, string key, EventHandler onClick)
@@ -699,7 +699,7 @@ namespace OpenPixel
         {
             switch (key)
             {
-                case "OpenPixel {0} Settings": return (_, _) => _instance?.EnsureSettingsWindow().ToggleVisibility();
+                case "RustPixel {0} Settings": return (_, _) => _instance?.EnsureSettingsWindow().ToggleVisibility();
                 case "Quick Start (Alt+Space)": return (_, _) => _instance?.EnsureQuickStartWindow().TogglePalette();
                 case "Desktop Wallpaper Picker (Ctrl+Alt+W)": return (_, _) => _instance?._wallpaperPicker?.TogglePicker();
                 case "Welcome setup": return (_, _) => _instance?.EnsureOnboardingWindow().ShowFromStart();
@@ -711,7 +711,7 @@ namespace OpenPixel
                         s.Settings.LiveVideoWallpaperEnabled = !s.Settings.LiveVideoWallpaperEnabled;
                         AuxiliaryWindows.UpdateLiveVideoWallpaper(s);
                     };
-                case "Quit OpenPixel": return (_, _) => _instance?.Close();
+                case "Quit RustPixel": return (_, _) => _instance?.Close();
                 default: return (_, _) => { };
             }
         }
@@ -722,7 +722,7 @@ namespace OpenPixel
             var menu = new ContextMenuStrip();
             foreach (string key in TrayMenuKeys)
             {
-                if (key == "Quit OpenPixel") menu.Items.Add(new ToolStripSeparator());
+                if (key == "Quit RustPixel") menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(TrayText(key));
             }
             return menu;

@@ -9,12 +9,12 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier1;
+namespace RustPixel.E2E.Tests.Tier1;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier1_R5_IslandMediaProductivityTests
 {
     private const uint WM_CLOSE = 0x0010;
@@ -32,7 +32,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
     private static async Task<bool> CloseGracefullyAsync(ProcessAndWindowDriver.GuiSession session, int timeoutMs = 4000)
     {
         var wins = session.GetOwnedWindows(visibleOnly: false);
-        var main = wins.FirstOrDefault(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase))
+        var main = wins.FirstOrDefault(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase))
                    ?? wins.FirstOrDefault();
         if (main != null)
         {
@@ -50,8 +50,8 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
 
     private static void SeedPairedDeviceToken(string token)
     {
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string path = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "paired_deck_devices.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string path = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "paired_deck_devices.json");
         var arr = new JsonArray
         {
             new JsonObject
@@ -108,7 +108,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1600);
             var wins = await session.WaitForVisibleWindowsAsync(minCount: 1, timeoutMs: 6000);
             Assert.NotEmpty(wins);
-            var island = wins.FirstOrDefault(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase)) ?? wins[0];
+            var island = wins.FirstOrDefault(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase)) ?? wins[0];
 
             Assert.Equal(primary.Top, island.Bounds.Top);
             Assert.True(island.Bounds.Width >= 400, $"Expected island canvas width >= 400, got {island.Bounds.Width}.");
@@ -130,7 +130,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
         await using (var leftSession = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500))
         {
             var wins = await leftSession.WaitForVisibleWindowsAsync(1, 5000);
-            var island = wins.First(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase));
+            var island = wins.First(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase));
             Assert.Equal(primary.Left, island.Bounds.Left);
         }
 
@@ -144,7 +144,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
         await using (var rightSession = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500))
         {
             var wins = await rightSession.WaitForVisibleWindowsAsync(1, 5000);
-            var island = wins.First(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase));
+            var island = wins.First(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase));
             Assert.Equal(primary.Right, island.Bounds.Right);
         }
     }
@@ -160,7 +160,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
 
         await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500);
         var wins = await session.WaitForVisibleWindowsAsync(1, 5000);
-        var island = wins.First(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase));
+        var island = wins.First(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase));
 
         Rectangle vScreen = SystemInformation.VirtualScreen;
         Assert.True(vScreen.IntersectsWith(island.Bounds),
@@ -190,7 +190,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
         SettingsJsonHelper.ResetToCleanSettings(o => o["BottomTaskbarEnabled"] = false);
         await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1800);
         var wins = await session.WaitForVisibleWindowsAsync(1, 5000);
-        var island = wins.First(w => w.Title.Equals("OpenPixel", StringComparison.OrdinalIgnoreCase));
+        var island = wins.First(w => w.Title.Equals("RustPixel", StringComparison.OrdinalIgnoreCase));
         Assert.True(ProcessAndWindowDriver.IsWindowVisibleHandle(island.Hwnd));
 
         // Toggle open & collapse with Ctrl+Alt+N
@@ -338,7 +338,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
             });
 
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1300);
-            Assert.False(session.Process.HasExited, $"OpenPixel.exe exited with ProgressBar style {style}.");
+            Assert.False(session.Process.HasExited, $"RustPixel.exe exited with ProgressBar style {style}.");
             Assert.True(await CloseGracefullyAsync(session));
             Assert.Equal(style, SettingsJsonHelper.GetValue<int>("ProgressBar"));
         }
@@ -520,8 +520,8 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
     public async Task F19_01_ClipboardPins_PinnedAndSnippetItems_SurviveProcessRestart()
     {
         SettingsJsonHelper.ResetToCleanSettings(o => o["BottomTaskbarEnabled"] = false);
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
 
         var initialPins = new JsonArray
         {
@@ -540,8 +540,8 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
             {
                 ["Id"] = 1002,
                 ["Category"] = 2, // Links
-                ["Text"] = "https://openpixel.com/updates",
-                ["Preview"] = "https://openpixel.com/updates",
+                ["Text"] = "https://rustpixel.com/updates",
+                ["Preview"] = "https://rustpixel.com/updates",
                 ["SourceInfo"] = "Link",
                 ["IsPinned"] = true,
                 ["IsCurrent"] = false,
@@ -576,7 +576,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
         Assert.True(File.Exists(pinsPath), "clipboard_pins.json must persist across restarts.");
         string savedJson = File.ReadAllText(pinsPath);
         Assert.Contains("Pinned E2E Text Token", savedJson);
-        Assert.Contains("https://openpixel.com/updates", savedJson);
+        Assert.Contains("https://rustpixel.com/updates", savedJson);
         Assert.Contains("git status -sb", savedJson);
     }
 
@@ -584,8 +584,8 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
     public async Task F19_02_ClipboardCategories_TextLinksImagesFiles_SupportedInPersistence()
     {
         SettingsJsonHelper.ResetToCleanSettings(o => o["BottomTaskbarEnabled"] = false);
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
 
         var items = new JsonArray
         {
@@ -614,7 +614,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
         try
         {
             await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1800);
-            string marker = $"OpenPixel_E2E_Clip_{Guid.NewGuid():N}";
+            string marker = $"RustPixel_E2E_Clip_{Guid.NewGuid():N}";
             RunInSta(() =>
             {
                 Clipboard.SetText(marker);
@@ -646,8 +646,8 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
     public async Task F19_04_ClipboardPins_EmptyArray_StartsCleanWithZeroFakeItems()
     {
         SettingsJsonHelper.ResetToCleanSettings(o => o["BottomTaskbarEnabled"] = false);
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
         File.WriteAllText(pinsPath, "[]");
 
         await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1500);
@@ -663,12 +663,12 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
     public async Task F19_05_ClipboardPins_CorruptJson_RecoversWithoutCrash()
     {
         SettingsJsonHelper.ResetToCleanSettings(o => o["BottomTaskbarEnabled"] = false);
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
-        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "clipboard_pins.json");
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
+        string pinsPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "clipboard_pins.json");
         File.WriteAllText(pinsPath, "{corrupt_clipboard_json:::[");
 
         await using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1800);
-        Assert.False(session.Process.HasExited, "Corrupt clipboard_pins.json must not crash OpenPixel.exe.");
+        Assert.False(session.Process.HasExited, "Corrupt clipboard_pins.json must not crash RustPixel.exe.");
 
         using var client = new LoopbackAndDeckClient();
         Assert.True(await client.WaitForLoopbackReadyAsync(5000));
@@ -689,7 +689,7 @@ public sealed class Tier1_R5_IslandMediaProductivityTests
         var res = await client.GetShelfHtmlAsync();
         Assert.Equal(200, res.StatusCode);
         Assert.Contains("<!DOCTYPE html>", res.Body, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("OpenPixel Shelf", res.Body, StringComparison.Ordinal);
+        Assert.Contains("RustPixel Shelf", res.Body, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -10,13 +10,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
-using OpenPixel.Accessibility;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
-using OpenPixel.UI;
+using RustPixel.Accessibility;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
+using RustPixel.UI;
 
-namespace OpenPixel
+namespace RustPixel
 {
     // --off=<name,...>: a measurement switch. Each name turns one background job
     // off, so a run can say which one costs the CPU. Debug only.
@@ -92,7 +92,7 @@ namespace OpenPixel
                         if (string.IsNullOrWhiteSpace(wpState.Settings.LiveVideoWallpaperPath))
                             wpState.Settings.LiveVideoWallpaperPath = wpPath;
 
-                        // Spawn one hardware WebView2 wallpaper host per connected monitor inside this single OpenPlayer process!
+                        // Spawn one hardware WebView2 wallpaper host per connected monitor inside this single RustPixelPlayer process!
                         // Supports both "same video across all monitors" AND per-monitor videos from MonitorVideoWallpapers.
                         Screen[] allScreens = Screen.AllScreens;
                         int screenCount = Math.Max(1, allScreens.Length);
@@ -124,7 +124,7 @@ namespace OpenPixel
                             forms.Add(f);
                         }
 
-                        // Watch parent OpenPixel PID — if main app closes or is killed, restore static wallpaper and exit cleanly
+                        // Watch parent RustPixel PID — if main app closes or is killed, restore static wallpaper and exit cleanly
                         _ = System.Threading.Tasks.Task.Run(() =>
                         {
                             try
@@ -208,7 +208,7 @@ namespace OpenPixel
                 }
                 if (args[i] == "--tools-snapshots")
                 {
-                    string toolsDir = i + 1 < args.Length ? args[i + 1] : Path.Combine(Path.GetTempPath(), "openpixel-tools-snapshots");
+                    string toolsDir = i + 1 < args.Length ? args[i + 1] : Path.Combine(Path.GetTempPath(), "rustpixel-tools-snapshots");
                     return RunToolsSnapshots(toolsDir);
                 }
                 if (args[i] == "--github-live")
@@ -225,7 +225,7 @@ namespace OpenPixel
                     // wherever this exe lives (root copy included).
                     try
                     {
-                        string probeDir = Path.Combine(Path.GetTempPath(), "openpixel-web-probe");
+                        string probeDir = Path.Combine(Path.GetTempPath(), "rustpixel-web-probe");
                         Directory.CreateDirectory(probeDir);
                         var env = Microsoft.Web.WebView2.Core.CoreWebView2Environment
                             .CreateAsync(null, probeDir).GetAwaiter().GetResult();
@@ -392,7 +392,7 @@ namespace OpenPixel
             }
 
             // If launched from Downloads/Desktop as a standalone single-file EXE, automatically
-            // install into %LOCALAPPDATA%\Programs\OpenPixel, register Start Menu + Auto-Startup, and relaunch.
+            // install into %LOCALAPPDATA%\Programs\RustPixel, register Start Menu + Auto-Startup, and relaunch.
             if (WindowsAppInstaller.TryAutoInstallAndRelaunch(args))
                 return 0;
 
@@ -400,7 +400,7 @@ namespace OpenPixel
             ConfigManager.Load(state);
             WindowsSystemHooks.Initialize(state);
 
-            // Explorer's Shift-only "Convert with OpenPixel" verb hands us a file.
+            // Explorer's Shift-only "Convert with RustPixel" verb hands us a file.
             // Try the already-running island before opening our own loopback port,
             // otherwise we would forward the request to ourselves.
             if (!string.IsNullOrWhiteSpace(startupConvertPath) &&

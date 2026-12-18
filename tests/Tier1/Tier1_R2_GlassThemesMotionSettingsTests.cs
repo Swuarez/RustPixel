@@ -8,12 +8,12 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OpenPixel.E2E.Tests.Infrastructure;
+using RustPixel.E2E.Tests.Infrastructure;
 using Xunit;
 
-namespace OpenPixel.E2E.Tests.Tier1;
+namespace RustPixel.E2E.Tests.Tier1;
 
-[Collection("OpenPixelE2E")]
+[Collection("RustPixelE2E")]
 public sealed class Tier1_R2_GlassThemesMotionSettingsTests
 {
     private readonly E2ETestSessionFixture _fixture;
@@ -74,7 +74,7 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
         using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2000);
         IReadOnlyList<WindowSnapshot> wins = await session.WaitForVisibleWindowsAsync(1, 8000);
         Assert.NotEmpty(wins);
-        Assert.False(session.Process.HasExited, $"OpenPixel crashed with GlassBlurRadius={blurRadius}.");
+        Assert.False(session.Process.HasExited, $"RustPixel crashed with GlassBlurRadius={blurRadius}.");
 
         using var client = new LoopbackAndDeckClient();
         HttpCallResult root = await client.GetLoopbackRootAsync();
@@ -117,7 +117,7 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
         using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 2500);
         IReadOnlyList<WindowSnapshot> wins = await session.WaitForVisibleWindowsAsync(1, 8000);
         Assert.NotEmpty(wins);
-        Assert.False(session.Process.HasExited, "OpenPixel crashed when FallbackBlackOnGlassCrash=true.");
+        Assert.False(session.Process.HasExited, "RustPixel crashed when FallbackBlackOnGlassCrash=true.");
 
         // When FallbackBlackOnGlassCrash is active with HideFromScreenshots=false,
         // the island must fall back safely to Black (non-glass -> WDA_NONE).
@@ -165,7 +165,7 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
         using var session = await ProcessAndWindowDriver.StartGuiSessionAsync(startupWaitMs: 1800);
         IReadOnlyList<WindowSnapshot> wins = await session.WaitForVisibleWindowsAsync(1, 8000);
         Assert.NotEmpty(wins);
-        Assert.False(session.Process.HasExited, $"OpenPixel crashed for Theme={themeId}.");
+        Assert.False(session.Process.HasExited, $"RustPixel crashed for Theme={themeId}.");
 
         using var client = new LoopbackAndDeckClient();
         HttpCallResult root = await client.GetLoopbackRootAsync();
@@ -283,11 +283,11 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
     {
         using var guard = new StateBackupGuard();
         const string token = "e2e_f06_token_value_123456";
-        string pairedPath = Path.Combine(TestWorkspace.LocalAppDataOpenPixelDir, "paired_deck_devices.json");
+        string pairedPath = Path.Combine(TestWorkspace.LocalAppDataRustPixelDir, "paired_deck_devices.json");
         string? origPaired = File.Exists(pairedPath) ? File.ReadAllText(pairedPath) : null;
 
         SettingsJsonHelper.ResetToCleanSettings(s => s["PcDeckEnabled"] = true);
-        Directory.CreateDirectory(TestWorkspace.LocalAppDataOpenPixelDir);
+        Directory.CreateDirectory(TestWorkspace.LocalAppDataRustPixelDir);
         File.WriteAllText(pairedPath, new JsonArray
         {
             new JsonObject
@@ -424,7 +424,7 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
         IReadOnlyList<WindowSnapshot> wins = await session.WaitForVisibleWindowsAsync(1, 8000);
         Assert.NotEmpty(wins);
 
-        Assert.True(ProcessAndWindowDriver.IsProcessDpiAware(session.Pid), "OpenPixel.exe must be DPI-aware (PerMonitorV2).");
+        Assert.True(ProcessAndWindowDriver.IsProcessDpiAware(session.Pid), "RustPixel.exe must be DPI-aware (PerMonitorV2).");
         foreach (WindowSnapshot w in wins)
         {
             Assert.True(w.Dpi >= 96, $"Expected DPI >= 96 on HWND {w.Hwnd}, got {w.Dpi}.");
@@ -555,7 +555,7 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
         CliExecutionResult res = await ProcessAndWindowDriver.RunCliAsync("--self-test", timeoutMs: 15000);
         Assert.False(res.TimedOut);
         Assert.Equal(0, res.ExitCode);
-        Assert.Contains("[PASS] Settings contains all 13 OpenPixel categories", res.StdOut);
+        Assert.Contains("[PASS] Settings contains all 13 RustPixel categories", res.StdOut);
         Assert.Contains("[PASS] Closeable Settings Window: Toggles and closes cleanly without clipping", res.StdOut);
     }
 
@@ -579,10 +579,10 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
     }
 
     [Fact]
-    public void F09_Source_SettingsUsesOpenPixelUserFacingBranding()
+    public void F09_Source_SettingsUsesRustPixelUserFacingBranding()
     {
-        IReadOnlyList<SourceMatch> settingsTitle = SourceInspector.FindMatchesInCSharp(@"Text\s*=\s*""[^""]*OpenPixel[^""]*Settings""");
-        Assert.True(settingsTitle.Count >= 1, "Expected OpenPixel user-facing branding in SettingsWindow title.");
+        IReadOnlyList<SourceMatch> settingsTitle = SourceInspector.FindMatchesInCSharp(@"Text\s*=\s*""[^""]*RustPixel[^""]*Settings""");
+        Assert.True(settingsTitle.Count >= 1, "Expected RustPixel user-facing branding in SettingsWindow title.");
     }
 
     [Fact]
@@ -611,7 +611,7 @@ public sealed class Tier1_R2_GlassThemesMotionSettingsTests
             Assert.False(session.Process.HasExited);
         }
 
-        IReadOnlyList<int> remaining = ProcessAndWindowDriver.GetRunningOpenPixelPids();
+        IReadOnlyList<int> remaining = ProcessAndWindowDriver.GetRunningRustPixelPids();
         Assert.DoesNotContain(pid, remaining);
     }
 }

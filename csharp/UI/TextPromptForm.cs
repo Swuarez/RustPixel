@@ -1,8 +1,8 @@
 using System.Drawing;
 using System.Windows.Forms;
-using OpenPixel.Core;
+using RustPixel.Core;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     // Single-line prompt for settings and feature names (GitHub username, AI
     // provider values, API keys, hotkeys, labels) on the shared glass dialog.

@@ -1,4 +1,4 @@
-package com.openpixel.deck.harness;
+package com.rustpixel.deck.harness;
 
 import java.net.URI;
 import java.net.URLDecoder;

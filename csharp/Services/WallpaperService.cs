@@ -6,12 +6,12 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.UI;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.UI;
 using SkiaSharp;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     // Static desktop wallpaper manager. It keeps the existing live-video wallpaper
     // untouched; applying a still image simply turns the video layer off.
@@ -268,7 +268,7 @@ namespace OpenPixel.Services
                 return path;
 
             string cacheDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenPixel", "wallpaper-cache");
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPixel", "wallpaper-cache");
             Directory.CreateDirectory(cacheDir);
             string stamp = File.GetLastWriteTimeUtc(path).Ticks.ToString();
             string output = Path.Combine(cacheDir, "wp-" + Math.Abs((long)(path + stamp).GetHashCode()) + ".png");

@@ -18,8 +18,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
+using RustPixel.Core;
+using RustPixel.Rendering;
 using Windows.ApplicationModel;
 using Windows.Devices.Radios;
 using Windows.Graphics.Imaging;
@@ -27,7 +27,7 @@ using Windows.Media.Control;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
 
-namespace OpenPixel.Services
+namespace RustPixel.Services
 {
     public static partial class WindowsSystemHooks
     {
@@ -59,7 +59,7 @@ namespace OpenPixel.Services
         {
             // --off=media: measurement switch so --idle-test can measure a quiet
             // desktop even while another app is playing audio.
-            if (OpenPixel.Dbg.Off("media"))
+            if (RustPixel.Dbg.Off("media"))
             {
                 SetIdleMediaState(state);
                 return;
@@ -89,7 +89,7 @@ namespace OpenPixel.Services
 
         private static async Task RefreshSmtcAsync(GlobalAppState state)
         {
-            if (OpenPixel.Dbg.Off("media"))
+            if (RustPixel.Dbg.Off("media"))
             {
                 SetIdleMediaState(state);
                 return;

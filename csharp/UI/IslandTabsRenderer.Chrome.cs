@@ -4,11 +4,11 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
 
-namespace OpenPixel.UI
+namespace RustPixel.UI
 {
     public static partial class IslandTabsRenderer
     {
@@ -117,7 +117,7 @@ namespace OpenPixel.UI
                 "m-prev" or "music-prev" => "Previous track",
                 "m-next" or "music-next" => "Next track",
                 "music-scrub" => "Seek — Drag to scrub through the song",
-                "top-settings" or "gear" => "OpenPixel Settings",
+                "top-settings" or "gear" => "RustPixel Settings",
                 "top-mic-dot" => "Microphone active — Click to mute/unmute mic",
                 "w-mode-tabs" => "Tabs view — Give each widget a full-size page",
                 "w-mode-grid" => "Grid view — Show 4 widgets in a 2×2 grid",
@@ -725,7 +725,7 @@ namespace OpenPixel.UI
                             }
                             WindowsSystemHooks.RequestUiWake();
                             _ = AutoUpdater.InstallVersionAsync(tag, state);
-                        }, accessibleName: "Update OpenPixel", accessibleRole: AccessibleRole.PushButton);
+                        }, accessibleName: "Update RustPixel", accessibleRole: AccessibleRole.PushButton);
                         r.Opacity = prevOp;
                         return;
                     }

@@ -11,12 +11,12 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using OpenPixel.Core;
-using OpenPixel.Rendering;
-using OpenPixel.Services;
-using OpenPixel.UI;
+using RustPixel.Core;
+using RustPixel.Rendering;
+using RustPixel.Services;
+using RustPixel.UI;
 
-namespace OpenPixel
+namespace RustPixel
 {
     internal static partial class Program
     {
@@ -32,15 +32,15 @@ namespace OpenPixel
                 Console.WriteLine(line);
             }
 
-            string temp = Path.Combine(Path.GetTempPath(), "openpixel-tools-test-" + Guid.NewGuid().ToString("N"));
+            string temp = Path.Combine(Path.GetTempPath(), "rustpixel-tools-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try
             {
-                var ps = TerminalService.ExecuteForTest("echo openpixel-tools-ok", "PowerShell", temp).GetAwaiter().GetResult();
-                Check("Terminal runs a PowerShell command and captures stdout", ps.stdout.Contains("openpixel-tools-ok", StringComparison.Ordinal));
+                var ps = TerminalService.ExecuteForTest("echo rustpixel-tools-ok", "PowerShell", temp).GetAwaiter().GetResult();
+                Check("Terminal runs a PowerShell command and captures stdout", ps.stdout.Contains("rustpixel-tools-ok", StringComparison.Ordinal));
 
-                var cmd = TerminalService.ExecuteForTest("echo openpixel-cmd-ok", "CMD", temp).GetAwaiter().GetResult();
-                Check("Terminal runs a CMD command and captures stdout", cmd.stdout.Contains("openpixel-cmd-ok", StringComparison.Ordinal));
+                var cmd = TerminalService.ExecuteForTest("echo rustpixel-cmd-ok", "CMD", temp).GetAwaiter().GetResult();
+                Check("Terminal runs a CMD command and captures stdout", cmd.stdout.Contains("rustpixel-cmd-ok", StringComparison.Ordinal));
 
                 string html = "<td id=\"day-1\" data-date=\"2026-11-29\" data-level=\"2\" aria-label=\"3 contributions on November 29th.\"></td>" +
                               "<td id=\"day-2\" data-date=\"2026-11-30\" data-level=\"1\"></td>" +
@@ -122,8 +122,8 @@ namespace OpenPixel
                 Check("Free AI mode sends no key and reads plain text",
                     TestFreeAiHttpAsync().GetAwaiter().GetResult());
                 Check("Explorer verb is a Shift-only command that opens the converter",
-                    ShellIntegration.BuildCommand("C:\\Apps\\OpenPixel.exe").Contains("--convert", StringComparison.Ordinal) &&
-                    ShellIntegration.BuildCommand("C:\\Apps\\OpenPixel.exe").Contains("%1", StringComparison.Ordinal));
+                    ShellIntegration.BuildCommand("C:\\Apps\\RustPixel.exe").Contains("--convert", StringComparison.Ordinal) &&
+                    ShellIntegration.BuildCommand("C:\\Apps\\RustPixel.exe").Contains("%1", StringComparison.Ordinal));
             }
             catch (Exception ex)
             {
@@ -145,7 +145,7 @@ namespace OpenPixel
 
         private static byte[] BuildSamplePdf()
         {
-            const string content = "BT /F1 18 Tf 40 100 Td (OpenPixel) Tj ET";
+            const string content = "BT /F1 18 Tf 40 100 Td (RustPixel) Tj ET";
             var objects = new List<string>
             {
                 "<< /Type /Catalog /Pages 2 0 R >>",
@@ -202,7 +202,7 @@ namespace OpenPixel
             state.IslandOpen = true;
             Directory.CreateDirectory(dir);
 
-            string temp = Path.Combine(Path.GetTempPath(), "openpixel-tools-snap-" + Guid.NewGuid().ToString("N"));
+            string temp = Path.Combine(Path.GetTempPath(), "rustpixel-tools-snap-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             string sample = Path.Combine(temp, "Notch-light.png");
             string sample2 = Path.Combine(temp, "Evening-ridge.png");
@@ -260,7 +260,7 @@ namespace OpenPixel
             state.Discord.Authenticated = true;
             state.Discord.InVoice = true;
             state.Discord.ChannelName = "design-sync";
-            state.Discord.GuildName = "OpenPixel";
+            state.Discord.GuildName = "RustPixel";
             state.Discord.Members.Add(new DiscordMemberInfo { Name = "Mira Sol" });
             state.Discord.Members.Add(new DiscordMemberInfo { Name = "Sam Lee", Muted = true });
             state.Discord.Members.Add(new DiscordMemberInfo { Name = "Kai", SelfDeaf = true });
@@ -544,13 +544,13 @@ namespace OpenPixel
 
         private static async Task<bool> TestDiscordRpcAsync()
         {
-            string pipeName = "openpixel-discord-test-" + Guid.NewGuid().ToString("N");
+            string pipeName = "rustpixel-discord-test-" + Guid.NewGuid().ToString("N");
             using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1,
                 PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
             var state = new GlobalAppState();
             ConfigManager.InitializeDefaults(state);
             state.Settings.DiscordClientId = "123456789012345678";
-            DiscordService.TokenOverrideForTest = "openpixel-test-token";
+            DiscordService.TokenOverrideForTest = "rustpixel-test-token";
             DiscordService.PipeNameOverrideForTest = pipeName;
 
             try
