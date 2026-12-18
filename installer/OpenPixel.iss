@@ -18,8 +18,8 @@
 #ifndef MyAppVersion
   #define MyAppVersion "0.5.138"
 #endif
-#define MyAppPublisher "JustNightt"
-#define MyAppURL "https://github.com/JustNightt/OpenPixel"
+#define MyAppPublisher "Swuarez"
+#define MyAppURL "https://github.com/Swuarez/OpenPixel"
 #define MyAppExeName "OpenPixel.exe"
 #define MyAppId "{{6E8B7A3F-6F42-4C8B-9D1A-3E7C5A9B2D14}"
 #ifndef PublishDir

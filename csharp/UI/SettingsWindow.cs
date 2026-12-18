@@ -2779,26 +2779,6 @@ namespace OpenPixel.UI
                             _renderer.FillRoundedRect(new RectangleF(paneX, py + 22, barW, 3.0f), 1.5f, contentTheme.Accent);
                         }
                         py += 30.0f;
-
-                        Section("SUPPORT OPENPIXEL", paneX, ref py, contentTheme);
-                        float supportH = CardHeight(40.0f, 40.0f);
-                        Card(py, supportH, paneX, paneW, cardBg2, hairline);
-                        float supportY = py + 16.0f;
-                        _renderer.DrawTextStr(
-                            "OpenPixel is free and local-first. A GitHub star is optional — it never locks or unlocks features.",
-                            new RectangleF(paneX + 16, supportY, paneW - 32, 34), 10.2f, false, contentTheme.TextMuted, noWrap: false);
-                        AccentButton("Star on GitHub", paneX + 16, supportY + 44.0f, 180, contentTheme, IslandMainForm.OpenGitHubPage);
-                        py += supportH + 16.0f;
-
-                        FlatToggleRow(
-                            "Daily star reminder",
-                            "Show one small optional reminder a day. Turn it off anytime; nothing is locked either way.",
-                            paneX, ref py, paneW, s.DailyStarReminder, "starreminder", contentTheme, 64.0f, true,
-                            () =>
-                            {
-                                s.DailyStarReminder = !s.DailyStarReminder;
-                                NotifyChanged();
-                            });
                         break;
                     }
 

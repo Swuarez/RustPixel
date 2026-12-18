@@ -576,7 +576,6 @@ namespace OpenPixel
                 AgentsMs += Stopwatch.GetElapsedTime(subStart).TotalMilliseconds;
 
                 if (!Dbg.Off("configsave")) ConfigManager.FlushPersistentCollectionsIfChanged(_state);
-                MaybeShowDailyStarReminder();
 
                 if (tick % 5 == 0)
                 {
@@ -666,7 +665,6 @@ namespace OpenPixel
             "Quick Start (Alt+Space)",
             "Desktop Wallpaper Picker (Ctrl+Alt+W)",
             "Welcome setup",
-            "Star OpenPixel on GitHub",
             "Pin Desktop Day Clock",
             "Toggle Live Video Wallpaper",
             "Quit OpenPixel"
@@ -692,7 +690,6 @@ namespace OpenPixel
                 case "Quick Start (Alt+Space)": return (_, _) => _instance?.EnsureQuickStartWindow().TogglePalette();
                 case "Desktop Wallpaper Picker (Ctrl+Alt+W)": return (_, _) => _instance?._wallpaperPicker?.TogglePicker();
                 case "Welcome setup": return (_, _) => _instance?.EnsureOnboardingWindow().ShowFromStart();
-                case "Star OpenPixel on GitHub": return (_, _) => OpenGitHubPage();
                 case "Pin Desktop Day Clock": return (_, _) => AuxiliaryWindows.ToggleDesktopWidget(GlobalAppState.Instance, WidgetType.DayClock);
                 case "Toggle Live Video Wallpaper":
                     return (_, _) =>
@@ -816,57 +813,6 @@ namespace OpenPixel
                 else if (p.Length == 1 && char.IsLetterOrDigit(p[0])) vk = (uint)char.ToUpperInvariant(p[0]);
             }
             return vk != 0;
-        }
-
-        public static void OpenGitHubPage()
-        {
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("https://github.com/JustNightt/OpenPixel")
-                    {
-                        UseShellExecute = true
-                    });
-                }
-                catch
-                {
-                    // Opening a browser is a convenience; never let it take down the island.
-                }
-            });
-        }
-
-        // Shows at most once per local calendar day. The item is always stored in
-        // the Notifications list; the transient toast only appears when the resting
-        // island is clear. It never blocks or changes a feature.
-        private void MaybeShowDailyStarReminder()
-        {
-            AppSettings s = _state.Settings;
-            if (s == null || !s.DailyStarReminder || !s.NotificationsInIsland) return;
-
-            string today = DateTime.Now.ToString("yyyy-MM-dd");
-            // A new field (rather than the old reminder-date field) lets people who
-            // saw the previous toast-only version get the new Notifications entry
-            // once after updating, without changing the daily cadence afterwards.
-            if (string.Equals(s.LastStarNotificationDate, today, StringComparison.Ordinal)) return;
-
-            s.LastStarNotificationDate = today;
-            // Always store it in the Notifications tab. Only pop the toast when the
-            // resting island is actually available, so it never covers an open card
-            // or replaces another notice.
-            bool showToast = !_state.IslandHidden && !_state.IslandOpen &&
-                             !_state.IsFullscreenGameActive && !_state.ToastActive;
-            WindowsSystemHooks.PushNotification(
-                _state,
-                "OpenPixel",
-                "Don't forget to star OpenPixel",
-                "Support OpenPixel on GitHub",
-                Color.FromArgb(255, 232, 192, 39),
-                Environment.ProcessId,
-                "https://github.com/JustNightt/OpenPixel",
-                showNotchToast: showToast);
-            try { ConfigManager.SaveAtomic(_state); } catch { }
-            RenderIslandNow();
         }
 
         public static void ReRegisterGlobalHotkeys()

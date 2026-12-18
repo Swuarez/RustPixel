@@ -70,8 +70,12 @@ namespace OpenPixel.Services
                             catch { }
                             Color sample = target.GetPixel(16, 16);
                             // A correctly decoded gradient is never pure black.
+                            // Media Foundation can hand back an initial black frame
+                            // before the real sample is ready, so keep polling until
+                            // the coloured frame arrives instead of failing on the
+                            // first DrawFrame success.
                             coloured = sample.R > 8 || sample.G > 8 || sample.B > 8;
-                            break;
+                            if (coloured) break;
                         }
                     }
                 }

@@ -99,12 +99,12 @@ namespace OpenPixel.Services
                 {
                     key.SetValue("DisplayName", AppName);
                     key.SetValue("DisplayVersion", AutoUpdater.CurrentVersion);
-                    key.SetValue("Publisher", "JustNightt");
+                    key.SetValue("Publisher", "Swuarez");
                     key.SetValue("InstallLocation", appDir);
                     key.SetValue("DisplayIcon", exePath);
                     key.SetValue("UninstallString", $"\"{exePath}\" --uninstall");
                     key.SetValue("QuietUninstallString", $"\"{exePath}\" --uninstall --quiet");
-                    key.SetValue("URLInfoAbout", "https://github.com/JustNightt/OpenPixel");
+                    key.SetValue("URLInfoAbout", "https://github.com/Swuarez/OpenPixel");
                     key.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                     key.SetValue("EstimatedSize", 88000, RegistryValueKind.DWord);
@@ -199,12 +199,12 @@ namespace OpenPixel.Services
                 {
                     key?.SetValue("DisplayName", AppName);
                     key?.SetValue("DisplayVersion", AutoUpdater.CurrentVersion);
-                    key?.SetValue("Publisher", "JustNightt");
+                    key?.SetValue("Publisher", "Swuarez");
                     key?.SetValue("InstallLocation", dstDir);
                     key?.SetValue("DisplayIcon", dstExe);
                     key?.SetValue("UninstallString", $"\"{dstExe}\" --uninstall");
                     key?.SetValue("QuietUninstallString", $"\"{dstExe}\" --uninstall --quiet");
-                    key?.SetValue("URLInfoAbout", "https://github.com/JustNightt/OpenPixel");
+                    key?.SetValue("URLInfoAbout", "https://github.com/Swuarez/OpenPixel");
                     key?.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key?.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                     key?.SetValue("EstimatedSize", 88000, RegistryValueKind.DWord);
@@ -307,12 +307,12 @@ namespace OpenPixel.Services
                 {
                     key?.SetValue("DisplayName", AppName);
                     key?.SetValue("DisplayVersion", AutoUpdater.CurrentVersion);
-                    key?.SetValue("Publisher", "JustNightt");
+                    key?.SetValue("Publisher", "Swuarez");
                     key?.SetValue("InstallLocation", dstDir);
                     key?.SetValue("DisplayIcon", dstExe);
                     key?.SetValue("UninstallString", $"\"{dstExe}\" --uninstall");
                     key?.SetValue("QuietUninstallString", $"\"{dstExe}\" --uninstall --quiet");
-                    key?.SetValue("URLInfoAbout", "https://github.com/JustNightt/OpenPixel");
+                    key?.SetValue("URLInfoAbout", "https://github.com/Swuarez/OpenPixel");
                     key?.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key?.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                     key?.SetValue("EstimatedSize", 88000, RegistryValueKind.DWord);

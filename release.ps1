@@ -34,15 +34,22 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\release.ps1 -DryRun
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\release.ps1 -Local -InstallLocal
+    Builds an installer from the current version.txt and silently updates the
+    locally installed app. Does not bump versions, commit, push or publish.
 #>
 [CmdletBinding()]
 param(
     [string]$Version = "",
     [string]$Notes = "",
-    [string]$ReleaseRepo = "JustNightt/OpenPixel",
+    [string]$ReleaseRepo = "Swuarez/OpenPixel",
     [switch]$IncludeAndroid,
     [switch]$DryRun,
-    [switch]$SkipGitPush
+    [switch]$SkipGitPush,
+    [switch]$Local,
+    [switch]$InstallLocal
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,6 +63,15 @@ $VersionFile = Join-Path $Root "version.txt"
 if (-not (Test-Path $VersionFile)) { Fail "version.txt not found." }
 $CurrentVersion = (Get-Content $VersionFile -Raw).Trim()
 
+if ($Local) {
+    if ($DryRun) { Fail "Local cannot be combined with DryRun." }
+    if ($IncludeAndroid) { Fail "Local builds the Windows installer only; drop -IncludeAndroid." }
+    if ($Version -and $Version -ne $CurrentVersion) {
+        Fail "Local builds use version.txt ($CurrentVersion). Update version.txt first or omit -Version."
+    }
+    $Version = $CurrentVersion
+}
+
 if ($Version) {
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "Version must be x.y.z (got '$Version')." }
 }
@@ -68,7 +84,7 @@ else {
     $Version = "$($parts[0]).$($parts[1]).$([int]$parts[2] + 1)"
 }
 
-if (-not $DryRun -and $Version -eq $CurrentVersion) {
+if (-not $DryRun -and -not $Local -and $Version -eq $CurrentVersion) {
     Fail "Version $Version is already the current version. Omit -Version to bump the patch number."
 }
 if ($DryRun -and $Version -ne $CurrentVersion) {
@@ -89,15 +105,17 @@ else {
     $ZipPath = Join-Path $Root "releases\OpenPixel-v$Version-win-x64.zip"
     $SetupPath = Join-Path $Root "releases\OpenPixel-Setup-v$Version.exe"
 
-    Step "Bumping version.txt and AndroidManifest.xml to $Version"
-    [System.IO.File]::WriteAllText($VersionFile, "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
+    if (-not $Local) {
+        Step "Bumping version.txt and AndroidManifest.xml to $Version"
+        [System.IO.File]::WriteAllText($VersionFile, "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
 
-    $ManifestPath = Join-Path $Root "App\app\src\main\AndroidManifest.xml"
-    if (Test-Path $ManifestPath) {
-        $manifest = Get-Content $ManifestPath -Raw
-        $manifest = [regex]::Replace($manifest, 'android:versionCode="\d+"', "android:versionCode=`"$VersionCode`"")
-        $manifest = [regex]::Replace($manifest, 'android:versionName="[^"]+"', "android:versionName=`"$Version`"")
-        [System.IO.File]::WriteAllText($ManifestPath, $manifest, (New-Object System.Text.UTF8Encoding($false)))
+        $ManifestPath = Join-Path $Root "App\app\src\main\AndroidManifest.xml"
+        if (Test-Path $ManifestPath) {
+            $manifest = Get-Content $ManifestPath -Raw
+            $manifest = [regex]::Replace($manifest, 'android:versionCode="\d+"', "android:versionCode=`"$VersionCode`"")
+            $manifest = [regex]::Replace($manifest, 'android:versionName="[^"]+"', "android:versionName=`"$Version`"")
+            [System.IO.File]::WriteAllText($ManifestPath, $manifest, (New-Object System.Text.UTF8Encoding($false)))
+        }
     }
 }
 
@@ -156,6 +174,19 @@ else {
 
 $Assets = @($ZipPath)
 if (-not $DryRun) { $Assets += $SetupPath }
+
+if ($Local) {
+    Step "Local installer ready"
+    Write-Host "Installer: $SetupPath" -ForegroundColor Green
+    if ($InstallLocal) {
+        Step "Updating locally installed OpenPixel"
+        $installer = Start-Process -FilePath $SetupPath -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+        if ($installer.ExitCode -ne 0) { Fail "Installer failed with exit code $($installer.ExitCode)." }
+        Write-Host "Installed $Version to $env:LOCALAPPDATA\Programs\OpenPixel" -ForegroundColor Green
+    }
+    exit 0
+}
+
 if ($IncludeAndroid) {
     Step "Building Android APK"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root "App\build_apk.ps1")

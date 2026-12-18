@@ -544,19 +544,32 @@ namespace OpenPixel
             Check("Glass blur slider sweeps 0-40 px through the real Settings window without crashing", sliderSweepOk);
 
             // The glass must sample the live desktop, not paint a flat panel.
-            using (var glassProbe = new LiquidGlassRenderer())
+            // Probe the direct screen-DC capture path: a topmost DirectX/game
+            // window (e.g. Roblox) can composite as black through PrintWindow,
+            // which made this check depend on whatever happened to be behind
+            // the notch. HideFromScreenshots selects the direct capture path.
+            bool glassPrevHideFromScreenshots = state.Settings.HideFromScreenshots;
+            state.Settings.HideFromScreenshots = true;
+            try
             {
-                bool glassFrame = glassProbe.BeginLayeredFrame(360, 180, 1.0f);
-                bool glassSharp = glassFrame &&
-                    glassProbe.RenderLiquidGlassBackdrop(new Rectangle(0, 0, 300, 150), 0, 0, 360, 180, 0.0f, false);
-                double glassVariance0 = glassProbe.BackdropVariance;
-                ulong glassHash0 = glassProbe.BackdropOutputHash;
-                bool glassBlurred = glassFrame &&
-                    glassProbe.RenderLiquidGlassBackdrop(new Rectangle(0, 0, 300, 150), 0, 0, 360, 180, 40.0f, false);
-                double glassVariance40 = glassProbe.BackdropVariance;
-                Check("Liquid Glass samples the live desktop (backdrop variance > 0, blur radius changes the pixels)",
-                      glassSharp && glassBlurred && glassVariance40 > 0.05 && glassProbe.BackdropOutputHash != glassHash0);
-                Emit($"[METRIC] Glass backdrop luma variance: r0={glassVariance0:F2}, r40={glassVariance40:F2}");
+                using (var glassProbe = new LiquidGlassRenderer())
+                {
+                    bool glassFrame = glassProbe.BeginLayeredFrame(360, 180, 1.0f);
+                    bool glassSharp = glassFrame &&
+                        glassProbe.RenderLiquidGlassBackdrop(new Rectangle(0, 0, 300, 150), 0, 0, 360, 180, 0.0f, false);
+                    double glassVariance0 = glassProbe.BackdropVariance;
+                    ulong glassHash0 = glassProbe.BackdropOutputHash;
+                    bool glassBlurred = glassFrame &&
+                        glassProbe.RenderLiquidGlassBackdrop(new Rectangle(0, 0, 300, 150), 0, 0, 360, 180, 40.0f, false);
+                    double glassVariance40 = glassProbe.BackdropVariance;
+                    Check("Liquid Glass samples the live desktop (backdrop variance > 0, blur radius changes the pixels)",
+                          glassSharp && glassBlurred && glassVariance40 > 0.05 && glassProbe.BackdropOutputHash != glassHash0);
+                    Emit($"[METRIC] Glass backdrop luma variance: r0={glassVariance0:F2}, r40={glassVariance40:F2}");
+                }
+            }
+            finally
+            {
+                state.Settings.HideFromScreenshots = glassPrevHideFromScreenshots;
             }
             Emit($"[METRIC] Blur slider sweep (41 settings frames): {sliderMs:F0} ms");
 
@@ -1293,6 +1306,19 @@ namespace OpenPixel
                     (((ulong)pmMods << 32) | pmVk) != (((ulong)ppMods << 32) | ppVk);
                 Check("Hotkeys: default shortcuts are valid and no two share the same combination",
                       allParsed && unique && photoModeFixed && specs.Length == 16);
+            }
+
+            using (var trayMenu = IslandMainForm.BuildTrayMenuPreview())
+            {
+                bool hasGitHubAd = false;
+                foreach (ToolStripItem item in trayMenu.Items)
+                {
+                    string label = item.Text ?? "";
+                    if (label.IndexOf("GitHub", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        label.IndexOf("Star OpenPixel", StringComparison.OrdinalIgnoreCase) >= 0)
+                        hasGitHubAd = true;
+                }
+                Check("Tray menu: no GitHub star advertisement", !hasGitHubAd);
             }
 
             Emit($"\nSummary: {passed} passed, {failed} failed.");

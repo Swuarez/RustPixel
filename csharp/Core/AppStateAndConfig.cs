@@ -69,9 +69,6 @@ namespace OpenPixel.Core
         public bool DrawWithProcessor { get; set; } = false;
         public bool ReverseScrolling { get; set; } = false;
         public bool PauseEffectsOnBattery { get; set; } = true;
-        // Optional once-a-day GitHub star reminder. Never gates a feature.
-        public bool DailyStarReminder { get; set; } = true;
-        public string LastStarNotificationDate { get; set; } = "";
 
         // 2. Accessibility
         public float TextScale { get; set; } = 1.0f;

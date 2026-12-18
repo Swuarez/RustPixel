@@ -27,6 +27,18 @@ dotnet build OpenPixel.csproj -c Release   # writes OpenPixel.exe/dll to repo ro
 ./OpenPixel.exe                            # normal launch
 ```
 
+After updates or other substantial changes, build the installer and update the
+locally installed app (requires Inno Setup 6):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\release.ps1 -Local -InstallLocal
+```
+
+`-Local` uses the current `version.txt`, writes
+`releases\OpenPixel-Setup-v<version>.exe`, and does not commit, push, or publish
+a GitHub release. `-InstallLocal` runs that installer silently to update
+`%LOCALAPPDATA%\Programs\OpenPixel`.
+
 Configuration and runtime state live under `%LOCALAPPDATA%\OpenPixel\`
 (`settings.json`, `diagnostic.log`, clipboard pins, reminders).
 
@@ -79,7 +91,7 @@ Configuration and runtime state live under `%LOCALAPPDATA%\OpenPixel\`
 | Command | Checks |
 | --- | --- |
 | `./OpenPixel.exe --self-test` | 61 assertions covering glass clamping, themes, idle CPU, widgets, real video decode, telemetry, persistence, deck protocol, settings, accessibility. |
-| `./OpenPixel.exe --unit-test` | 13 unit tests (update safety, version comparison, clock scheduling, accessibility/hotkeys). |
+| `./OpenPixel.exe --unit-test` | 14 unit tests (update safety, version comparison, clock scheduling, accessibility/hotkeys, no tray GitHub ad). |
 | `./OpenPixel.exe --web-test` | WebView2 runtime resolvable. |
 | `./OpenPixel.exe --qr-test` | QR encoder matrix (deck pairing). |
 | `./OpenPixel.exe --idle-test [seconds] [closed\|open\|openstill]` | Idle CPU probe; combine with `--off=media` to exclude media playback. |
