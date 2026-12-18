@@ -355,7 +355,7 @@ namespace OpenPixel.UI
                 }
                 _info = Localization.T(StockQuotes.SourceNote) + " " +
                         StockQuotes.StatusLine(StockQuotes.LastUpdateMs, Environment.TickCount64, symbols.Count > 0, StockQuotes.LastError);
-                _box = AddInput(_well, sb.ToString().Replace("\r\n", "\n").TrimEnd('\n'), multiline: true, mono: true);
+                _box = AddInput(_well, sb.ToString().TrimEnd('\r', '\n'), multiline: true, mono: true);
             }
 
             protected override void PaintBody()

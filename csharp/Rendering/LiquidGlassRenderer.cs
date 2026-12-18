@@ -1797,6 +1797,10 @@ namespace OpenPixel.Rendering
                     DrawLine(cx + r * 0.17f, cy + r * 0.20f, cx + r * 0.67f, cy + r * 0.20f, color, strokeWidth);
                     DrawCircle(cx + r * 0.24f, cy + r * 0.62f, r * 0.10f, color, strokeWidth);
                     break;
+                case "x":
+                    DrawLine(cx - r * 0.5f, cy - r * 0.5f, cx + r * 0.5f, cy + r * 0.5f, color, strokeWidth);
+                    DrawLine(cx + r * 0.5f, cy - r * 0.5f, cx - r * 0.5f, cy + r * 0.5f, color, strokeWidth);
+                    break;
                 default:
                     DrawCircle(cx, cy, r * 0.65f, color, strokeWidth);
                     break;

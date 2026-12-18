@@ -514,10 +514,11 @@ namespace OpenPixel.Services
                 var lblSub = new Label
                 {
                     Text = "OpenPixel Uninstaller",
-                    Left = 64, Top = 43, Width = 392, Height = 18,
+                    Left = 64, Top = 45, Width = 392, Height = 18,
                     Font = new Font("Segoe UI", 9.4f),
                     ForeColor = TextMuted,
-                    BackColor = Surface
+                    BackColor = Surface,
+                    UseMnemonic = false
                 };
                 var lblDesc = new Label
                 {
@@ -525,7 +526,8 @@ namespace OpenPixel.Services
                     Left = 24, Top = 96, Width = 432, Height = 42,
                     Font = new Font("Segoe UI", 9.8f),
                     ForeColor = TextMuted,
-                    BackColor = Surface
+                    BackColor = Surface,
+                    UseMnemonic = false
                 };
                 _chkData = new CheckBox
                 {
@@ -534,7 +536,8 @@ namespace OpenPixel.Services
                     Font = new Font("Segoe UI", 9.4f),
                     ForeColor = TextPrimary,
                     BackColor = Surface,
-                    Checked = false
+                    Checked = false,
+                    UseMnemonic = false
                 };
                 _lblStatus = new Label
                 {
@@ -701,6 +704,7 @@ namespace OpenPixel.Services
                 protected override void OnPaint(PaintEventArgs e)
                 {
                     Graphics g = e.Graphics;
+                    g.Clear(Surface);
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     Color fill = Enabled
                         ? (_hover ? HoverColor : FillColor)
