@@ -415,6 +415,289 @@ namespace OpenPixel
         }
 
         // ====================================================================
+        // --modal-test: clicking an island button that opens a modal dialog
+        // (GitHub username prompt, Discord setup wizard) must not trap the UI
+        // thread in the modal message loop. The helper thread verifies the dialog
+        // answers a ping and no scheduled-frame storm runs while it is open, then
+        // closes it; a wedged dialog fails the run instead of hanging the process.
+        // ====================================================================
+        private delegate bool ModalEnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(ModalEnumWindowsProc lpEnumFunc, IntPtr lParam);
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindowLongPtrW(IntPtr hWnd, int nIndex);
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool IsHungAppWindow(IntPtr hWnd);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam,
+            uint flags, uint timeout, out IntPtr result);
+        [DllImport("user32.dll")]
+        private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        private const int GWL_STYLE = -16;
+        private const long WS_CAPTION = 0x00C00000;
+
+        private static HashSet<IntPtr> SnapshotProcessWindows(uint processId, IntPtr exclude)
+        {
+            var handles = new HashSet<IntPtr>();
+            EnumWindows((h, _) =>
+            {
+                GetWindowThreadProcessId(h, out uint pid);
+                if (pid == processId && h != exclude && IsWindowVisible(h)) handles.Add(h);
+                return true;
+            }, IntPtr.Zero);
+            return handles;
+        }
+
+        private static IntPtr FindNewModalDialog(uint processId, IntPtr islandHandle, HashSet<IntPtr> baseline)
+        {
+            IntPtr found = IntPtr.Zero;
+            EnumWindows((h, _) =>
+            {
+                if (h == islandHandle || baseline.Contains(h) || !IsWindowVisible(h)) return true;
+                GetWindowThreadProcessId(h, out uint pid);
+                if (pid != processId) return true;
+                // A real dialog carries a caption; tooltips and popup notifications
+                // do not. Reading the title would send a message to the UI thread,
+                // which is exactly the thread that may be spinning.
+                if (((long)GetWindowLongPtrW(h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return true;
+                found = h;
+                return false;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private static bool TestIslandModalClick(IslandMainForm form, GlobalAppState state, string regionId, string label)
+        {
+            HitRegion target = null;
+            foreach (HitRegion hr in form.TestHitRegions)
+                if (hr.Id == regionId) target = hr;
+            if (target == null)
+            {
+                Console.WriteLine($"[FAIL] Modal dialog from island click ({label}): missing hit region {regionId}");
+                return false;
+            }
+
+            uint pid = (uint)Environment.ProcessId;
+            var baseline = SnapshotProcessWindows(pid, form.Handle);
+            int outcome = 0; // 0 running, 1 ok, -1 failed
+            string report = "timed out";
+            var helper = new Thread(() =>
+            {
+                IntPtr dialog = IntPtr.Zero;
+                long waitUntil = Environment.TickCount64 + 4000;
+                while (Environment.TickCount64 < waitUntil)
+                {
+                    dialog = FindNewModalDialog(pid, form.Handle, baseline);
+                    if (dialog != IntPtr.Zero) break;
+                    Thread.Sleep(10);
+                }
+                if (dialog == IntPtr.Zero)
+                {
+                    report = "no dialog window appeared";
+                    Volatile.Write(ref outcome, -1);
+                    return;
+                }
+                // Let the island's timers and wake callbacks run inside the modal
+                // nested loop. Before the fix, a frame repaint reposts itself here
+                // forever, flooding the UI thread.
+                Thread.Sleep(150);
+                int framesBefore = IslandMainForm.FramesFromSchedule;
+                Thread.Sleep(350);
+                int framesAfter = IslandMainForm.FramesFromSchedule;
+                long scheduledDelta = framesAfter - framesBefore;
+
+                long pingStart = Stopwatch.GetTimestamp();
+                IntPtr pingResult;
+                bool responded = SendMessageTimeoutW(dialog, 0, IntPtr.Zero, IntPtr.Zero,
+                    0x0002 /* SMTO_ABORTIFHUNG */, 1500, out pingResult) != IntPtr.Zero;
+                long pingMs = (long)Stopwatch.GetElapsedTime(pingStart).TotalMilliseconds;
+                bool hung = IsHungAppWindow(dialog);
+                bool ok = responded && !hung && scheduledDelta <= 4;
+                report = $"dialog {(responded ? "answered" : "stopped responding")} ping={pingMs}ms hung={hung} scheduledFrames={scheduledDelta}";
+                if (!ok)
+                {
+                    Console.WriteLine($"[FAIL] Modal dialog from island click ({label}): {report}");
+                    Console.Out.Flush();
+                    Volatile.Write(ref outcome, -1);
+                }
+                // Close the dialog either way so a failed case reports cleanly and
+                // the remaining cases still run.
+                PostMessageW(dialog, 0x0010 /* WM_CLOSE */, IntPtr.Zero, IntPtr.Zero);
+                long closeUntil = Environment.TickCount64 + 2500;
+                while (Environment.TickCount64 < closeUntil && IsWindow(dialog)) Thread.Sleep(15);
+                bool closed = !IsWindow(dialog);
+                if (!closed)
+                {
+                    if (ok)
+                    {
+                        Console.WriteLine($"[FAIL] Modal dialog from island click ({label}): {report} closed=False");
+                        Console.Out.Flush();
+                        Volatile.Write(ref outcome, -1);
+                    }
+                    // A truly wedged UI thread cannot finish an orderly shutdown.
+                    Process.GetCurrentProcess().Kill();
+                    return;
+                }
+                if (ok)
+                {
+                    report = $"dialog responded ping={pingMs}ms hung={hung} scheduledFrames={scheduledDelta} closed=True";
+                    Volatile.Write(ref outcome, 1);
+                }
+            }) { IsBackground = true, Name = "OpenPixelModalProbe" };
+            helper.Start();
+
+            float scale = form.TestDipScale;
+            int x = (int)MathF.Round((target.Rect.X + target.Rect.Width * 0.5f) * scale);
+            int y = (int)MathF.Round((target.Rect.Y + target.Rect.Height * 0.5f) * scale);
+            IntPtr lparam = (IntPtr)((y << 16) | (x & 0xFFFF));
+            PerfPostMessage(form.Handle, 0x0200, IntPtr.Zero, lparam);   // WM_MOUSEMOVE
+            PerfPostMessage(form.Handle, 0x0201, (IntPtr)1, lparam);     // WM_LBUTTONDOWN
+            // The real mouse-up lands on the now-foreground dialog, not the
+            // island. Posting it to the island while the modal loop runs would
+            // reach OnMouseUp and clear _inPointerHandler mid-click.
+
+            long pumpUntil = Environment.TickCount64 + 7000;
+            while (Environment.TickCount64 < pumpUntil && Volatile.Read(ref outcome) == 0)
+            {
+                Application.DoEvents();
+                Thread.Sleep(5);
+            }
+            // Complete the click once the dialog is gone, then let its follow-up frame finish.
+            PerfPostMessage(form.Handle, 0x0202, IntPtr.Zero, lparam);   // WM_LBUTTONUP
+            Thread.Sleep(120);
+            for (int i = 0; i < 6; ++i) { Application.DoEvents(); Thread.Sleep(15); }
+            if (!helper.Join(400)) { report = "probe thread did not finish"; outcome = -1; }
+            bool ok = Volatile.Read(ref outcome) == 1;
+            Console.WriteLine($"[{(ok ? "PASS" : "FAIL")}] Modal dialog from island click ({label}): {report}");
+            return ok;
+        }
+
+        private static int RunModalDialogFreezeTest()
+        {
+            var state = GlobalAppState.Instance;
+            ConfigManager.Load(state);
+            string cfgPath = ConfigManager.GetConfigFilePath();
+            string cfgBackup = File.Exists(cfgPath) ? File.ReadAllText(cfgPath) : null;
+            int restored = 0;
+            void Restore()
+            {
+                if (Interlocked.Exchange(ref restored, 1) != 0) return;
+                try
+                {
+                    if (cfgBackup != null) File.WriteAllText(cfgPath, cfgBackup);
+                    else if (File.Exists(cfgPath)) File.Delete(cfgPath);
+                }
+                catch { }
+            }
+            EventHandler onExit = (_, __) => Restore();
+            AppDomain.CurrentDomain.ProcessExit += onExit;
+            WindowsSystemHooks.Initialize(state);
+
+            int passed = 0, failed = 0;
+            void Report(bool ok)
+            {
+                if (ok) ++passed; else ++failed;
+            }
+
+            // The watchdog handles a genuinely wedged UI thread, while each probe's
+            // own ping timeout catches an unresponsive modal dialog first.
+            int finished = 0;
+            var watchdog = new Thread(() =>
+            {
+                if (SpinWait.SpinUntil(() => Volatile.Read(ref finished) != 0, 15000)) return;
+                Console.WriteLine("[FAIL] Modal dialog test timed out");
+                Console.Out.Flush();
+                Process.GetCurrentProcess().Kill();
+            }) { IsBackground = true, Name = "OpenPixelModalWatchdog" };
+            watchdog.Start();
+
+            IslandMainForm form = null;
+            try
+            {
+                // A live playing-media state keeps the island out of its still gate,
+                // the worst case for the pointer-handler frame schedule.
+                state.Media.HasSession = true;
+                state.Media.IsPlaying = true;
+                // Keep the still gate open for the whole dialog, like active media or
+                // microphone input does; otherwise the 800 ms input window closes and
+                // the scheduled-frame loop parks itself.
+                state.InlineInputActive = true;
+                state.Settings.GitHubUsername = "openpixel-modal-test";
+                state.GitHub.Username = "openpixel-modal-test";
+                state.GitHub.HasData = true;
+                state.GitHub.FetchedMs = ConfigManager.GetTickMs();
+                state.GitHub.ReposFetchedMs = ConfigManager.GetTickMs();
+                lock (state.SyncRoot)
+                {
+                    state.Discord.Connected = false;
+                    state.Discord.Connecting = false;
+                    state.Discord.Error = "";
+                }
+
+                form = new IslandMainForm();
+                form.Show();
+                form.TestHoldOpen();
+                Application.DoEvents();
+
+                void ShowPanel(PanelId panel)
+                {
+                    lock (state.SyncRoot)
+                    {
+                        state.ActivePanel = panel;
+                        state.ShownPanel = panel;
+                        state.PreviousPanel = panel;
+                        state.PanelSpring.Snap(100.0f);
+                    }
+                    form.TestRenderNow();
+                    Application.DoEvents();
+                }
+
+                ShowPanel(PanelId.GitHub);
+                Report(TestIslandModalClick(form, state, "gh-user", "GitHub username"));
+
+                ShowPanel(PanelId.Discord);
+                bool hasSetup = false, hasWizard = false;
+                foreach (HitRegion hr in form.TestHitRegions)
+                {
+                    if (hr.Id == "disc-setup") hasSetup = true;
+                    if (hr.Id == "disc-wizard") hasWizard = true;
+                }
+                string discordRegion = hasSetup ? "disc-setup" : (hasWizard ? "disc-wizard" : "disc-setup");
+                Report(TestIslandModalClick(form, state, discordRegion, "Discord setup wizard"));
+
+                // After the dialogs close, the island must still paint and answer.
+                int before = IslandMainForm.RenderCount;
+                form.TestRenderNow();
+                Application.DoEvents();
+                bool alive = IslandMainForm.RenderCount > before;
+                Console.WriteLine($"[{(alive ? "PASS" : "FAIL")}] Island paints after modal dialogs: renders={IslandMainForm.RenderCount - before}");
+                Report(alive);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FAIL] Modal dialog test threw {ex.GetType().Name}: {ex.Message}");
+                ++failed;
+            }
+            finally
+            {
+                try { form?.Close(); } catch { }
+                try { form?.Dispose(); } catch { }
+                Volatile.Write(ref finished, 1);
+                Restore();
+                AppDomain.CurrentDomain.ProcessExit -= onExit;
+            }
+            Console.WriteLine($"MODAL_TEST_RESULT passed={passed} failed={failed}");
+            return failed == 0 ? 0 : 1;
+        }
+
+        // ====================================================================
         // --glass-region-test: the glass must show the real screen area behind
         // the island, not the window the user last clicked. Two stand-in windows
         // sit side by side under the island rect, and the test reads the pixels

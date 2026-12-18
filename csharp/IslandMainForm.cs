@@ -168,6 +168,19 @@ namespace OpenPixel
         // in the queue behind it. Pointer handlers only change state and ask for
         // one frame; the paint runs after every queued click has been handled.
         private bool _inPointerHandler = false;
+        private bool _pointerFrameRequested = false;
+
+        // A repaint asked for while a pointer handler is running must wait for the
+        // handler to return. Posting a BeginInvoke callback from inside the handler
+        // lets a modal dialog's nested message loop run the repaint again and again,
+        // starving the dialog and burning the UI thread at 100%.
+        private void EndPointerHandler(bool requestFrame)
+        {
+            _inPointerHandler = false;
+            bool pending = _pointerFrameRequested;
+            _pointerFrameRequested = false;
+            if (requestFrame || pending) ScheduleIslandFrame();
+        }
         private bool _islandFrameScheduled = false;
         private long _lastPeakPollMs = 0;
         // A still open island must not repaint at 60 Hz because some invisible

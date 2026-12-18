@@ -923,7 +923,10 @@ int wantedInterval = needsHighHz
             // A click or move may not paint inline; see _inPointerHandler.
             if (_inPointerHandler)
             {
-                ScheduleIslandFrame();
+                // The pointer handler's finally schedules the one follow-up frame.
+                // Never repost from here: inside a modal dialog's nested message
+                // loop that callback runs over and over before the loop can return.
+                _pointerFrameRequested = true;
                 return;
             }
             // Never re-enter the layered surface mid-frame: a click/slider handler that

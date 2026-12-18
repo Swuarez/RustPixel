@@ -46,6 +46,7 @@ try {
 
     if ($Full) {
         Invoke-Check 'self-test' @('--self-test')
+        Invoke-Check 'modal-test' @('--modal-test')
     }
 
     if ($Idle) {

@@ -4,7 +4,7 @@
 
 ```powershell
 ./tools/verify.ps1              # build Release + --unit-test + --qr-test (~40 s)
-./tools/verify.ps1 -Full        # also runs the full --self-test UI suite
+./tools/verify.ps1 -Full        # also runs the full --self-test and --modal-test UI suites
 ./tools/verify.ps1 -Idle        # also measures idle CPU for closed/openstill/open
 ```
 
@@ -15,6 +15,11 @@ GitHub Actions runs via `.github/workflows/ci.yml`.
 clipboard, and settings round-trips. It backs up and restores `%LOCALAPPDATA%\OpenPixel\settings.json`
 (now also when a check throws). The live-video frame check can occasionally flake when another
 OpenPixel instance is running; close the app before running it.
+
+`--modal-test` clicks the real GitHub username and Discord setup buttons in the island and checks
+that the modal dialogs keep answering without a scheduled-frame storm, then closes them. Its own
+watchdog terminates the process if a dialog wedges, so a regression fails the test instead of
+hanging verification.
 
 ## E2E suite (`tests/OpenPixel.E2E.Tests.csproj`)
 

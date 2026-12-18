@@ -275,7 +275,7 @@ namespace OpenPixel
             MouseMoveMsgs++;
             _inPointerHandler = true;
             try { HandlePointerMove(e); }
-            finally { _inPointerHandler = false; }
+            finally { EndPointerHandler(false); }
         }
 
         private void HandlePointerMove(MouseEventArgs e)
@@ -610,6 +610,7 @@ namespace OpenPixel
         internal IReadOnlyList<HitRegion> TestHitRegions => _renderer.HitRegions;
         internal LiquidGlassRenderer TestRenderer => _renderer;
         internal Size TestClientSize => ClientSize;
+        internal float TestDipScale => K;
 
         // Frames the island failed to present. A shelf frame that throws leaves the
         // previous surface on screen, which reads as a frozen or black island.
@@ -682,7 +683,7 @@ namespace OpenPixel
             MouseDownMsgs++;
             _inPointerHandler = true;
             try { HandlePointerDown(e); }
-            finally { _inPointerHandler = false; ScheduleIslandFrame(); }
+            finally { EndPointerHandler(true); }
         }
 
         private void HandlePointerDown(MouseEventArgs e)
@@ -809,7 +810,7 @@ namespace OpenPixel
             NoteUserInput();
             _inPointerHandler = true;
             try { HandlePointerWheel(e); }
-            finally { _inPointerHandler = false; ScheduleIslandFrame(); }
+            finally { EndPointerHandler(true); }
         }
 
         private void HandlePointerWheel(MouseEventArgs e)
@@ -931,7 +932,7 @@ namespace OpenPixel
             NoteUserInput();
             _inPointerHandler = true;
             try { HandlePointerUp(e); }
-            finally { _inPointerHandler = false; ScheduleIslandFrame(); }
+            finally { EndPointerHandler(true); }
         }
 
         private void HandlePointerUp(MouseEventArgs e)

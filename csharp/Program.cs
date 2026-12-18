@@ -350,6 +350,12 @@ namespace OpenPixel
                 {
                     return RunGlassRegionTest();
                 }
+                // Dev harness: a modal dialog opened from an island click must stay
+                // responsive and close cleanly (GitHub prompt and Discord wizard).
+                if (args[i] == "--modal-test")
+                {
+                    return RunModalDialogFreezeTest();
+                }
                 if (args[i] == "--qr-test")
                 {
                     QrMatrix qr = QrCodeEncoder.Encode(i + 1 < args.Length ? args[i + 1] : "openpixel-deck://pair");

@@ -33,9 +33,8 @@ namespace OpenPixel.UI
         internal string FocusedHitId => _focusId;
 
         public static readonly string DefaultReleaseNotes =
-            "Removed the GitHub star reminder popup, tray item, and Settings support section.\n" +
-            "Installer and app metadata now point to the Swuarez fork.\n" +
-            "Hardened glass and video self-test probes for DirectX foreground windows and Media Foundation warm-up.";
+            "Fixed GitHub and Discord dialogs freezing when opened from the island.\n" +
+            "Stopped pointer handlers from reposting repaint frames inside modal dialog loops.";
 
         public static void ShowFor(GlobalAppState state, string notesOverride = null)
         {
