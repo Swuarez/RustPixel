@@ -7,13 +7,15 @@ Dynamic-Island-style pill, a custom bottom taskbar, desktop widgets, an optional
 live video wallpaper, and an Android "deck" remote that talks to the PC over a
 pinned TLS connection.
 
-## The three trees (important)
+## The two trees (important)
 
 | Path | What it is | Status |
 | --- | --- | --- |
-| `csharp/` + `OpenPixel.csproj` | **The app of record.** C# / .NET 10 WinForms. Builds `OpenPixel.exe` + `OpenPixel.dll` into the repository root. | Active |
+| `csharp/` + `OpenPixel.csproj` | **The app of record.** C# / .NET 10 WinForms. Builds `OpenPixel.exe` + `OpenPixel.dll` into the repository root (Release) or `bin/` (other configurations). | Active |
 | `App/` | Android deck (APK) + `build_apk.ps1`, `test_deck_protocol.ps1` | Active |
-| `src/` | Older, second C++/Direct2D implementation (`CMakeLists.txt`; `build/` holds only a CMake cache). | **Legacy — not built, not modified.** The E2E suite and `--self-test` target the C# app only. |
+
+The older C++/Direct2D implementation (`src/`, `CMakeLists.txt`, `build_specs`)
+was removed; the E2E suite and `--self-test` target the C# app only.
 
 `tests/OpenPixel.E2E.Tests.csproj` is an xUnit suite that drives the built
 `OpenPixel.exe` (CLI flags, window snapshots, loopback HTTP, deck TLS mock).
@@ -30,17 +32,31 @@ Configuration and runtime state live under `%LOCALAPPDATA%\OpenPixel\`
 
 ## Architecture map (C#)
 
-- `csharp/Program.cs` — entry point, CLI test hooks (`--self-test`, `--web-test`,
-  `--qr-test`, `--video-test`, `--video-test-file`, `--render-test`), island form,
-  tray icon, hotkeys, taskbar watchdog entry.
+- `csharp/Program.cs` — entry point, CLI parsing, logging, update glue.
+  `Program.Tests.cs` holds the CLI test harnesses; `Program.SelfTests.cs`
+  holds `--self-test`, update-safety checks and `--unit-test`.
+- `csharp/IslandMainForm.cs` (+ `.Rendering.cs`, `.Input.cs`) — the island
+  window, tray icon, hotkey registration, backdrop rendering and pointer/key
+  input.
+- `csharp/Accessibility/AccessibilitySupport.cs` — curated accessible names and
+  roles, keyboard focus traversal/spatial navigation, and MSAA/UIA
+  `AccessibleObject`s for hit regions.
 - `csharp/Rendering/LiquidGlassRenderer.cs` — layered-window renderer: blur,
-  theme ambience, rounded geometry, text. Blur is clamped to 0–40 px and applied
-  atomically on the render tick; a failed glass surface degrades to Black.
+  theme ambience, rounded geometry, text, hit regions and focus ring. Blur is
+  clamped to 0–40 px and applied atomically on the render tick; a failed glass
+  surface degrades to Black.
+- `csharp/Rendering/SkiaLiquidGlass.cs` (+ `.Region.cs`) — Skia glass drawing
+  and region shaping.
 - `csharp/Rendering/StencilFont.cs` — path-drawn geometric display alphabet for
   the Day Clock (no font dependency), with an Inter fallback for other glyphs.
-- `csharp/UI/IslandTabsRenderer.cs` — the 10 island tabs and their hit regions.
+- `csharp/UI/IslandTabsRenderer.cs` (+ `.Chrome.cs`, `.Widgets.cs`,
+  `.Drawing.cs`, `.Features.cs`) — the 10 island tabs, their drawing and hit
+  regions.
+- `csharp/UI/SettingsWindow.cs` (+ `.Controls.cs`, `.Input.cs`) — settings UI,
+  reusable controls/preview drawing, keyboard focus and pointer handling.
 - `csharp/UI/AuxiliaryWindows.cs` — live video wallpaper window, bottom notch
-  taskbar (icons, tray, status cluster, clock, bell), Start panel, drawers.
+  taskbar (icons, tray, status cluster, clock, bell), Start panel, drawers,
+  onboarding/QR/quick-start/what's-new/quick-look/picker popups.
 - `csharp/UI/DesktopWidgets.cs` — all widget types (Day Clock, analog/clock,
   calendar, to-do, photos, PC stats with sparklines, stocks, batteries, focus
   timer, custom `/tile` tile) with per-type sizes, scale and context menu.
@@ -51,18 +67,22 @@ Configuration and runtime state live under `%LOCALAPPDATA%\OpenPixel\`
 - `csharp/Services/VideoWallpaperDecoder.cs` — Media Foundation `IMFSourceReader`
   decode loop: RGB32 first, NV12 fallback with YUV conversion, frame pacing,
   looping, pause/resume, average-colour sampling for glass tinting.
-- `csharp/Services/WindowsSystemHooks.cs` — Win32/WMI/PDH/CoreAudio/Media
+- `csharp/Services/WindowsSystemHooks.cs` (+ `.Media.cs`, `.Agents.cs`,
+  `.Telemetry.cs`, `.Tools.cs`, `.Interop.cs`) — Win32/WMI/PDH/CoreAudio/Media
   Foundation interop, telemetry, sensors, hooks, screen recording.
 - `csharp/Services/StockQuotes.cs` — real quotes over HTTP with graceful offline.
-- `csharp/Core/` — models, atomic settings persistence, telemetry history.
+- `csharp/Core/` — models, atomic settings persistence, telemetry history,
+  localization.
 
 ## Verification hooks
 
 | Command | Checks |
 | --- | --- |
-| `./OpenPixel.exe --self-test` | 31 assertions covering glass clamping, themes, idle CPU, widgets, real video decode, telemetry, persistence, deck protocol, settings. |
+| `./OpenPixel.exe --self-test` | 61 assertions covering glass clamping, themes, idle CPU, widgets, real video decode, telemetry, persistence, deck protocol, settings, accessibility. |
+| `./OpenPixel.exe --unit-test` | 13 unit tests (update safety, version comparison, clock scheduling, accessibility/hotkeys). |
 | `./OpenPixel.exe --web-test` | WebView2 runtime resolvable. |
 | `./OpenPixel.exe --qr-test` | QR encoder matrix (deck pairing). |
+| `./OpenPixel.exe --idle-test [seconds] [closed\|open\|openstill]` | Idle CPU probe; combine with `--off=media` to exclude media playback. |
 | `./OpenPixel.exe --video-test [path]` | Writes a synthetic clip and decodes it end-to-end. |
 | `./OpenPixel.exe --video-test-file <path>` | Decodes an existing `.mp4`/`.mkv` and reports dimensions. |
 | `./OpenPixel.exe --render-test [png]` | Renders the Day Clock typography to a PNG for visual comparison. |
