@@ -323,85 +323,59 @@ namespace OpenPixel.UI
         public static void ManageStocks(GlobalAppState state)
         {
             if (state == null) return;
-            var sb = new System.Text.StringBuilder();
-            var symbols = state.Settings.StockSymbols ?? new List<string>();
-            foreach (string raw in symbols)
+            using var dlg = new StockManagerDialog(state);
+            dlg.ShowDialog();
+        }
+
+        private sealed class StockManagerDialog : GlassDialogForm
+        {
+            private const string Hint = "One symbol per line: AAPL 250 180. The two numbers are your high and low target. Use 0 for no target. BTC-USD and other symbols from Yahoo Finance work too.";
+            private readonly RectangleF _well = new RectangleF(24, 190, 552, 336);
+            private readonly TextBox _box;
+            private readonly string _info;
+
+            public StockManagerDialog(GlobalAppState state)
+                : base(state, "Stocks", "High and low targets, checked when you save.", 600, 600)
             {
-                string sym = (raw ?? "").Trim();
-                if (sym.Length == 0) continue;
-                StockTarget t = FindStockTarget(state, sym);
-                sb.Append(sym.ToUpperInvariant());
-                double high = t?.HighTarget ?? 0, low = t?.LowTarget ?? 0;
-                if (high > 0 || low > 0)
+                var symbols = state.Settings.StockSymbols ?? new List<string>();
+                var sb = new System.Text.StringBuilder();
+                foreach (string raw in symbols)
                 {
-                    sb.Append(' ').Append(high.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-                    sb.Append(' ').Append(low.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+                    string sym = (raw ?? "").Trim();
+                    if (sym.Length == 0) continue;
+                    StockTarget t = FindStockTarget(state, sym);
+                    sb.Append(sym.ToUpperInvariant());
+                    double high = t?.HighTarget ?? 0, low = t?.LowTarget ?? 0;
+                    if (high > 0 || low > 0)
+                    {
+                        sb.Append(' ').Append(high.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+                        sb.Append(' ').Append(low.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    sb.AppendLine();
                 }
-                sb.AppendLine();
+                _info = Localization.T(StockQuotes.SourceNote) + " " +
+                        StockQuotes.StatusLine(StockQuotes.LastUpdateMs, Environment.TickCount64, symbols.Count > 0, StockQuotes.LastError);
+                _box = AddInput(_well, sb.ToString().Replace("\r\n", "\n").TrimEnd('\n'), multiline: true, mono: true);
             }
 
-            using var dlg = new Form
+            protected override void PaintBody()
             {
-                Text = Localization.T("Stocks"),
-                Width = 580,
-                Height = 560,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                StartPosition = FormStartPosition.CenterScreen,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                TopMost = true,
-                BackColor = Color.FromArgb(18, 18, 22),
-                ForeColor = Color.FromArgb(240, 240, 245),
-                Font = new Font("Segoe UI", 10f)
-            };
+                Renderer.DrawTextStr(_info, new RectangleF(24, 92, 552, 50), 10.2f, false, Theme.TextMuted,
+                    vAlign: StringAlignment.Near, noWrap: false);
+                Renderer.DrawTextStr(Hint, new RectangleF(24, 146, 552, 40), 10.2f, false, Theme.TextMuted,
+                    vAlign: StringAlignment.Near, noWrap: false);
+                DrawInputWell(_well, _box.Focused);
+                DrawButton("stock-save", new RectangleF(24, 540, 150, 40), "Save", true, SaveAndClose, "Save");
+                DrawButton("stock-close", new RectangleF(182, 540, 110, 40), "Close", false, OnCancelAction, "Close");
+            }
 
-            var title = new Label
-            {
-                Text = Localization.T("Stocks"),
-                Font = new Font("Segoe UI", 14f, FontStyle.Bold),
-                ForeColor = Color.White,
-                Left = 20, Top = 14, Width = 520, Height = 28
-            };
-            var info = new Label
-            {
-                Text = Localization.T(StockQuotes.SourceNote) + " " +
-                       StockQuotes.StatusLine(StockQuotes.LastUpdateMs, Environment.TickCount64, symbols.Count > 0, StockQuotes.LastError),
-                ForeColor = Color.FromArgb(168, 172, 184),
-                Left = 20, Top = 44, Width = 520, Height = 40
-            };
-            var hint = new Label
-            {
-                Text = Localization.T("One symbol per line: AAPL 250 180. The two numbers are your high and low target. Use 0 for no target. BTC-USD and other symbols from Yahoo Finance work too."),
-                ForeColor = Color.FromArgb(168, 172, 184),
-                Left = 20, Top = 86, Width = 520, Height = 44
-            };
-            var box = new TextBox
-            {
-                Multiline = true,
-                ScrollBars = ScrollBars.Vertical,
-                Left = 20, Top = 132, Width = 520, Height = 320,
-                Text = sb.ToString().Replace("\r\n", "\n").TrimEnd('\n'),
-                BackColor = Color.FromArgb(32, 33, 38),
-                ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Consolas", 10.5f)
-            };
+            protected override void OnPrimaryAction() => SaveAndClose();
 
-            var saveBtn = new Button
-            {
-                Text = Localization.T("Save"),
-                Left = 20, Top = 462, Width = 150, Height = 36,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(48, 209, 88),
-                ForeColor = Color.FromArgb(12, 14, 16),
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold)
-            };
-            saveBtn.FlatAppearance.BorderSize = 0;
-            saveBtn.Click += (_, _) =>
+            private void SaveAndClose()
             {
                 var newSymbols = new List<string>();
                 var newTargets = new List<StockTarget>();
-                foreach (string line in (box.Text ?? "").Split('\n'))
+                foreach (string line in (_box.Text ?? "").Split('\n'))
                 {
                     string[] parts = line.Trim().Split(new[] { ' ', '\t', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
                     if (parts.Length == 0) continue;
@@ -417,27 +391,12 @@ namespace OpenPixel.UI
                     if (high > 0 || low > 0)
                         newTargets.Add(new StockTarget { Symbol = sym, HighTarget = Math.Max(0, high), LowTarget = Math.Max(0, low) });
                 }
-                state.Settings.StockSymbols = newSymbols;
-                state.Settings.StockTargets = newTargets;
-                StockQuotes.Refresh(newSymbols, state);
-                Save(state);
-                dlg.Close();
-            };
-            var closeBtn = new Button
-            {
-                Text = Localization.T("Close"),
-                Left = 180, Top = 462, Width = 110, Height = 36,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(40, 40, 46),
-                ForeColor = Color.White
-            };
-            closeBtn.FlatAppearance.BorderSize = 0;
-            closeBtn.Click += (_, _) => dlg.Close();
-
-            dlg.Controls.AddRange(new Control[] { title, info, hint, box, saveBtn, closeBtn });
-            dlg.AcceptButton = saveBtn;
-            dlg.CancelButton = closeBtn;
-            dlg.ShowDialog();
+                State.Settings.StockSymbols = newSymbols;
+                State.Settings.StockTargets = newTargets;
+                StockQuotes.Refresh(newSymbols, State);
+                Save(State);
+                Close();
+            }
         }
 
         public static void ConnectDiscord(GlobalAppState state) => DiscordService.Connect(state);

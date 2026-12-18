@@ -1,11 +1,13 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using OpenPixel.Rendering;
 
 namespace OpenPixel.Services
 {
@@ -468,63 +470,91 @@ namespace OpenPixel.Services
 
         private sealed class CustomUninstallerForm : Form
         {
+            [DllImport("gdi32.dll")]
+            private static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+            [DllImport("gdi32.dll")]
+            private static extern bool DeleteObject(IntPtr hObject);
+
+            private static readonly Color Surface = Color.FromArgb(255, 16, 17, 22);
+            private static readonly Color TextPrimary = Color.FromArgb(255, 240, 239, 235);
+            private static readonly Color TextMuted = Color.FromArgb(255, 180, 184, 196);
+            private static readonly Color Success = Color.FromArgb(255, 140, 226, 170);
+            private static readonly Color Danger = Color.FromArgb(255, 212, 72, 72);
+
             private readonly CheckBox _chkData;
-            private readonly Button _btnUninstall;
+            private readonly RoundedButton _btnUninstall;
             private readonly Label _lblStatus;
+            private bool _dragging;
+            private Point _dragStartScreen;
+            private Point _dragStartForm;
 
             public CustomUninstallerForm()
             {
                 Text = "OpenPixel Uninstaller";
-                Width = 460;
-                Height = 290;
-                FormBorderStyle = FormBorderStyle.FixedDialog;
+                Icon = BrandLogo.WindowIcon();
+                Width = 480;
+                Height = 300;
+                FormBorderStyle = FormBorderStyle.None;
                 StartPosition = FormStartPosition.CenterScreen;
                 MaximizeBox = false;
                 MinimizeBox = false;
-                BackColor = Color.FromArgb(14, 15, 20);
-                ForeColor = Color.FromArgb(245, 245, 248);
+                KeyPreview = true;
+                DoubleBuffered = true;
+                BackColor = Surface;
+                ForeColor = TextPrimary;
 
                 var lblTitle = new Label
                 {
                     Text = $"Uninstall OpenPixel ({AutoUpdater.CurrentVersion})",
-                    Left = 26, Top = 24, Width = 400, Height = 30,
-                    Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
-                    ForeColor = Color.White
+                    Left = 64, Top = 16, Width = 392, Height = 28,
+                    Font = new Font("Segoe UI", 14f, FontStyle.Bold),
+                    ForeColor = TextPrimary,
+                    BackColor = Surface
+                };
+                var lblSub = new Label
+                {
+                    Text = "OpenPixel Uninstaller",
+                    Left = 64, Top = 43, Width = 392, Height = 18,
+                    Font = new Font("Segoe UI", 9.4f),
+                    ForeColor = TextMuted,
+                    BackColor = Surface
                 };
                 var lblDesc = new Label
                 {
                     Text = "This will stop OpenPixel, remove Start Menu shortcuts, clear Windows Startup & Apps entries, and clean up installed binaries.",
-                    Left = 26, Top = 62, Width = 396, Height = 46,
-                    Font = new Font("Segoe UI", 9.5f),
-                    ForeColor = Color.FromArgb(175, 180, 192)
+                    Left = 24, Top = 96, Width = 432, Height = 42,
+                    Font = new Font("Segoe UI", 9.8f),
+                    ForeColor = TextMuted,
+                    BackColor = Surface
                 };
                 _chkData = new CheckBox
                 {
                     Text = "Also delete saved settings, clipboard history & paired phone devices",
-                    Left = 26, Top = 118, Width = 400, Height = 28,
-                    Font = new Font("Segoe UI", 9.2f),
-                    ForeColor = Color.FromArgb(215, 220, 230),
+                    Left = 24, Top = 148, Width = 432, Height = 26,
+                    Font = new Font("Segoe UI", 9.4f),
+                    ForeColor = TextPrimary,
+                    BackColor = Surface,
                     Checked = false
                 };
                 _lblStatus = new Label
                 {
                     Text = "",
-                    Left = 26, Top = 154, Width = 396, Height = 24,
-                    Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                    ForeColor = Color.FromArgb(88, 224, 160)
+                    Left = 24, Top = 188, Width = 432, Height = 22,
+                    Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
+                    ForeColor = Success,
+                    BackColor = Surface
                 };
 
-                _btnUninstall = new Button
+                _btnUninstall = new RoundedButton
                 {
                     Text = "Uninstall OpenPixel",
-                    Left = 26, Top = 192, Width = 190, Height = 40,
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(212, 56, 56),
-                    ForeColor = Color.White,
+                    Left = 24, Top = 232, Width = 190, Height = 40,
                     Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                    Cursor = Cursors.Hand
+                    FillColor = Danger,
+                    HoverColor = Color.FromArgb(255, 232, 86, 86),
+                    TextColor = Color.White,
+                    CornerRadius = 10f
                 };
-                _btnUninstall.FlatAppearance.BorderSize = 0;
                 _btnUninstall.Click += (_, _) =>
                 {
                     _btnUninstall.Enabled = false;
@@ -535,20 +565,161 @@ namespace OpenPixel.Services
                     Close();
                 };
 
-                var btnCancel = new Button
+                var btnCancel = new RoundedButton
                 {
                     Text = "Cancel",
-                    Left = 228, Top = 192, Width = 110, Height = 40,
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(34, 37, 46),
-                    ForeColor = Color.White,
+                    Left = 226, Top = 232, Width = 110, Height = 40,
                     Font = new Font("Segoe UI", 9.8f),
-                    Cursor = Cursors.Hand
+                    FillColor = Color.FromArgb(255, 34, 37, 46),
+                    HoverColor = Color.FromArgb(255, 46, 50, 62),
+                    TextColor = TextPrimary,
+                    CornerRadius = 10f
                 };
-                btnCancel.FlatAppearance.BorderSize = 0;
                 btnCancel.Click += (_, _) => Close();
 
-                Controls.AddRange(new Control[] { lblTitle, lblDesc, _chkData, _lblStatus, _btnUninstall, btnCancel });
+                Controls.AddRange(new Control[] { lblTitle, lblSub, lblDesc, _chkData, _lblStatus, _btnUninstall, btnCancel });
+
+                MouseDown += (_, e) => { if (e.Button == MouseButtons.Left && e.Y <= 78) BeginDrag(this, e); };
+                MouseMove += (_, _) => MoveDrag();
+                MouseUp += (_, _) => EndDrag(this);
+                foreach (Control header in new Control[] { lblTitle, lblSub })
+                {
+                    header.MouseDown += (_, e) => BeginDrag(header, e);
+                    header.MouseMove += (_, _) => MoveDrag();
+                    header.MouseUp += (_, _) => EndDrag(header);
+                }
+            }
+
+            protected override void OnHandleCreated(EventArgs e)
+            {
+                base.OnHandleCreated(e);
+                try
+                {
+                    IntPtr hrgn = CreateRoundRectRgn(0, 0, Width + 1, Height + 1, 44, 44);
+                    if (hrgn != IntPtr.Zero)
+                    {
+                        Region = Region.FromHrgn(hrgn);
+                        DeleteObject(hrgn);
+                    }
+                }
+                catch { }
+            }
+
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Escape)
+                {
+                    e.Handled = true;
+                    Close();
+                    return;
+                }
+                base.OnKeyDown(e);
+            }
+
+            protected override void OnPaintBackground(PaintEventArgs e)
+            {
+                e.Graphics.Clear(Surface);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                Graphics g = e.Graphics;
+                SmoothingMode prev = g.SmoothingMode;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                try
+                {
+                    using (var path = RoundedPath(new RectangleF(0.6f, 0.6f, Width - 1.2f, Height - 1.2f), 22f))
+                    using (var pen = new Pen(Color.FromArgb(54, 255, 255, 255), 1.2f))
+                        g.DrawPath(pen, path);
+                    BrandLogo.Draw(g, new RectangleF(24, 22, 30, 30));
+                    using (var pen = new Pen(Color.FromArgb(54, 255, 255, 255), 1.0f))
+                        g.DrawLine(pen, 20f, 78f, Width - 20f, 78f);
+                }
+                catch { }
+                finally { g.SmoothingMode = prev; }
+            }
+
+            private void BeginDrag(Control source, MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Left) return;
+                _dragging = true;
+                _dragStartScreen = Cursor.Position;
+                _dragStartForm = Location;
+                source.Capture = true;
+            }
+
+            private void MoveDrag()
+            {
+                if (!_dragging || (Control.MouseButtons & MouseButtons.Left) == 0) return;
+                Point cur = Cursor.Position;
+                Location = new Point(_dragStartForm.X + (cur.X - _dragStartScreen.X), _dragStartForm.Y + (cur.Y - _dragStartScreen.Y));
+            }
+
+            private void EndDrag(Control source)
+            {
+                if (!_dragging) return;
+                _dragging = false;
+                source.Capture = false;
+            }
+
+            private static GraphicsPath RoundedPath(RectangleF r, float radius)
+            {
+                var path = new GraphicsPath();
+                float d = Math.Min(radius * 2.0f, Math.Min(r.Width, r.Height));
+                path.AddArc(r.X, r.Y, d, d, 180, 90);
+                path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+                path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+                path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+                path.CloseFigure();
+                return path;
+            }
+
+            private sealed class RoundedButton : Button
+            {
+                public Color FillColor { get; set; } = Color.FromArgb(255, 34, 37, 46);
+                public Color HoverColor { get; set; } = Color.FromArgb(255, 46, 50, 62);
+                public Color TextColor { get; set; } = Color.White;
+                public float CornerRadius { get; set; } = 10f;
+                private bool _hover;
+
+                public RoundedButton()
+                {
+                    SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                    FlatStyle = FlatStyle.Flat;
+                    FlatAppearance.BorderSize = 0;
+                    BackColor = Surface;
+                    Cursor = Cursors.Hand;
+                }
+
+                protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+                protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+                protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+                protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+                protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+                protected override void OnPaint(PaintEventArgs e)
+                {
+                    Graphics g = e.Graphics;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    Color fill = Enabled
+                        ? (_hover ? HoverColor : FillColor)
+                        : Color.FromArgb(255, 40, 42, 50);
+                    using (var path = RoundedPath(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), CornerRadius))
+                    {
+                        using (var brush = new SolidBrush(fill))
+                            g.FillPath(brush, path);
+                        if (Focused && ShowFocusCues)
+                        {
+                            using var pen = new Pen(Color.FromArgb(200, 255, 255, 255), 1.5f);
+                            using var focusPath = RoundedPath(new RectangleF(3.0f, 3.0f, Width - 7.0f, Height - 7.0f), Math.Max(2f, CornerRadius - 2f));
+                            g.DrawPath(pen, focusPath);
+                        }
+                    }
+                    Color textColor = Enabled ? TextColor : Color.FromArgb(255, 150, 154, 164);
+                    TextRenderer.DrawText(g, Text, Font, ClientRectangle, textColor,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                }
             }
         }
     }
