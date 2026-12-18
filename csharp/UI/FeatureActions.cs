@@ -165,155 +165,6 @@ namespace OpenPixel.UI
             catch { }
         }
 
-        private static void SetupDiscordWizardLegacy(GlobalAppState state)
-        {
-            if (state == null) return;
-            using var dlg = new Form
-            {
-                Text = "Connect Discord to OpenPixel",
-                Width = 480,
-                Height = 400,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                StartPosition = FormStartPosition.CenterScreen,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                TopMost = true,
-                BackColor = Color.FromArgb(20, 20, 24),
-                ForeColor = Color.FromArgb(242, 242, 246),
-                Font = new Font("Segoe UI", 9.5f)
-            };
-
-            var title = new Label
-            {
-                Text = "Quick 4-Step Discord Setup (1 time only)",
-                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
-                ForeColor = Color.White,
-                Left = 20,
-                Top = 16,
-                Width = 430,
-                Height = 24
-            };
-
-            var steps = new Label
-            {
-                Text =
-                    "1. Click 'Open Discord Portal' → click 'New Application' → name it OpenPixel.\n" +
-                    "2. In the left menu click 'OAuth2' → under 'Redirects' click 'Add Redirect',\n" +
-                    "    paste  http://localhost  (click Copy URL below) → click 'Save Changes'.\n" +
-                    "3. Still on 'OAuth2', copy your Client ID and click 'Reset Secret' to copy Secret.\n" +
-                    "4. Paste both below and click 'Save & Connect' (make sure Discord desktop is open).",
-                ForeColor = Color.FromArgb(205, 208, 218),
-                Left = 20,
-                Top = 44,
-                Width = 435,
-                Height = 104
-            };
-
-            var portalBtn = new Button
-            {
-                Text = "1. Open Discord Portal",
-                Left = 20,
-                Top = 152,
-                Width = 175,
-                Height = 30,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(88, 101, 242),
-                ForeColor = Color.White
-            };
-            portalBtn.FlatAppearance.BorderSize = 0;
-            portalBtn.Click += (_, _) => OpenDiscordDeveloper();
-
-            var copyUrlBtn = new Button
-            {
-                Text = "2. Copy http://localhost",
-                Left = 204,
-                Top = 152,
-                Width = 175,
-                Height = 30,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(44, 46, 54),
-                ForeColor = Color.White
-            };
-            copyUrlBtn.FlatAppearance.BorderSize = 0;
-            copyUrlBtn.Click += (_, _) =>
-            {
-                CopyDiscordRedirectUrl();
-                copyUrlBtn.Text = "Copied http://localhost!";
-            };
-
-            var cidLbl = new Label { Text = "Client ID (Application ID):", Left = 20, Top = 194, Width = 430, Height = 18, ForeColor = Color.FromArgb(225, 226, 232) };
-            var cidBox = new TextBox
-            {
-                Left = 20,
-                Top = 214,
-                Width = 430,
-                Text = state.Settings.DiscordClientId ?? "",
-                BackColor = Color.FromArgb(32, 33, 38),
-                ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            string existingSecret = CredentialStore.Read(FeatureCredentialTargets.DiscordClientSecret);
-            var secLbl = new Label { Text = "Client Secret (from OAuth2 → Reset Secret):", Left = 20, Top = 248, Width = 430, Height = 18, ForeColor = Color.FromArgb(225, 226, 232) };
-            var secBox = new TextBox
-            {
-                Left = 20,
-                Top = 268,
-                Width = 430,
-                Text = existingSecret ?? "",
-                UseSystemPasswordChar = true,
-                BackColor = Color.FromArgb(32, 33, 38),
-                ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            var saveBtn = new Button
-            {
-                Text = "Save & Connect",
-                Left = 270,
-                Top = 312,
-                Width = 180,
-                Height = 34,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(48, 209, 88),
-                ForeColor = Color.FromArgb(12, 14, 16),
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
-            };
-            saveBtn.FlatAppearance.BorderSize = 0;
-            saveBtn.Click += (_, _) =>
-            {
-                string cid = (cidBox.Text ?? "").Trim();
-                string sec = (secBox.Text ?? "").Trim();
-                state.Settings.DiscordClientId = cid;
-                if (!string.IsNullOrEmpty(sec))
-                    CredentialStore.Save(FeatureCredentialTargets.DiscordClientSecret, sec);
-                Save(state);
-                dlg.DialogResult = DialogResult.OK;
-                dlg.Close();
-                if (!string.IsNullOrWhiteSpace(cid))
-                    DiscordService.Connect(state);
-            };
-
-            var cancelBtn = new Button
-            {
-                Text = "Cancel",
-                Left = 176,
-                Top = 312,
-                Width = 86,
-                Height = 34,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(40, 40, 46),
-                ForeColor = Color.White
-            };
-            cancelBtn.FlatAppearance.BorderSize = 0;
-            cancelBtn.Click += (_, _) => dlg.Close();
-
-            dlg.Controls.AddRange(new Control[] { title, steps, portalBtn, copyUrlBtn, cidLbl, cidBox, secLbl, secBox, saveBtn, cancelBtn });
-            dlg.AcceptButton = saveBtn;
-            dlg.CancelButton = cancelBtn;
-            dlg.ShowDialog();
-        }
-
         // One short screen, plain words, one click per step. Only two numbers are
         // typed: the Client ID and the Secret. The address is copied for the user,
         // the Discord page opens from here, and the screen says what Discord adds
@@ -321,178 +172,140 @@ namespace OpenPixel.UI
         public static void SetupDiscordWizard(GlobalAppState state)
         {
             if (state == null) return;
-            using var dlg = new Form
-            {
-                Text = Localization.T("Turn on Discord in OpenPixel"),
-                Width = 540,
-                Height = 660,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                StartPosition = FormStartPosition.CenterScreen,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                TopMost = true,
-                BackColor = Color.FromArgb(18, 18, 22),
-                ForeColor = Color.FromArgb(240, 240, 245),
-                Font = new Font("Segoe UI", 10f)
-            };
+            using var dlg = new DiscordWizardDialog(state);
+            dlg.ShowDialog();
+        }
 
-            var title = new Label
-            {
-                Text = Localization.T("Turn on Discord in OpenPixel"),
-                Font = new Font("Segoe UI", 14f, FontStyle.Bold),
-                ForeColor = Color.White,
-                Left = 22, Top = 16, Width = 480, Height = 30
-            };
-            var sub = new Label
-            {
-                Text = Localization.T("One time only. About one minute. No token hunting."),
-                ForeColor = Color.FromArgb(168, 172, 184),
-                Left = 22, Top = 48, Width = 480, Height = 22
-            };
+        private sealed class DiscordWizardDialog : GlassDialogForm
+        {
+            private readonly TextBox _cid;
+            private readonly TextBox _sec;
+            private readonly RectangleF _cidWell = new RectangleF(40, 308, 480, 40);
+            private readonly RectangleF _secWell = new RectangleF(40, 372, 480, 40);
+            private readonly System.Windows.Forms.Timer _poll;
+            private string _status = "";
+            private int _statusKind; // 0 normal, 1 error, 2 success
+            private string _copyLabel = "Copy the address";
 
-            var step1 = new Label
+            public DiscordWizardDialog(GlobalAppState state)
+                : base(state, "Turn on Discord in OpenPixel", "One time only. About one minute. No token hunting.", 560, 700)
             {
-                Text = "1.  " + Localization.T("Open the Discord page, click New Application, and name it OpenPixel."),
-                ForeColor = Color.FromArgb(214, 217, 226),
-                Left = 22, Top = 80, Width = 480, Height = 36
-            };
-            var openBtn = new Button
-            {
-                Text = Localization.T("Open the Discord page"),
-                Left = 40, Top = 116, Width = 200, Height = 32,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(88, 101, 242),
-                ForeColor = Color.White
-            };
-            openBtn.FlatAppearance.BorderSize = 0;
-            openBtn.Click += (_, _) => OpenDiscordDeveloper();
+                _cid = AddInput(_cidWell, state.Settings.DiscordClientId ?? "", secret: false, placeholder: "Client ID");
+                string existingSecret = CredentialStore.Read(FeatureCredentialTargets.DiscordClientSecret);
+                _sec = AddInput(_secWell, existingSecret ?? "", secret: true, placeholder: "Secret");
 
-            var step2 = new Label
+                _poll = new System.Windows.Forms.Timer { Interval = 700 };
+                _poll.Tick += (_, _) => PollStatus();
+                Shown += (_, _) => _poll.Start();
+            }
+
+            protected override void PaintBody()
             {
-                Text = "2.  " + Localization.T("On that page click OAuth2, add the address to Redirects, and click Save Changes."),
-                ForeColor = Color.FromArgb(214, 217, 226),
-                Left = 22, Top = 158, Width = 480, Height = 36
-            };
-            var copyBtn = new Button
-            {
-                Text = Localization.T("Copy the address"),
-                Left = 40, Top = 194, Width = 200, Height = 32,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(44, 46, 56),
-                ForeColor = Color.White
-            };
-            copyBtn.FlatAppearance.BorderSize = 0;
-            copyBtn.Click += (_, _) =>
+                Renderer.DrawTextStr("1.  " + Localization.T("Open the Discord page, click New Application, and name it OpenPixel."),
+                    new RectangleF(24, 92, 512, 34), 10.2f, false, Theme.TextPrimary, noWrap: false);
+                DrawButton("disc-open", new RectangleF(40, 128, 200, 32), "Open the Discord page", false,
+                    OpenDiscordDeveloper, "Open the Discord page");
+
+                Renderer.DrawTextStr("2.  " + Localization.T("On that page click OAuth2, add the address to Redirects, and click Save Changes."),
+                    new RectangleF(24, 170, 512, 34), 10.2f, false, Theme.TextPrimary, noWrap: false);
+                DrawButton("disc-copy", new RectangleF(40, 208, 200, 32), _copyLabel, false,
+                    CopyAddress, "Copy the address");
+
+                Renderer.DrawTextStr("3.  " + Localization.T("Copy the Client ID. Click Reset Secret and copy the Secret. Paste both here."),
+                    new RectangleF(24, 250, 512, 34), 10.2f, false, Theme.TextPrimary, noWrap: false);
+
+                DrawFieldLabel("Client ID", new RectangleF(40, 290, 200, 16));
+                DrawInputWell(_cidWell, _cid.Focused);
+                DrawFieldLabel("Secret", new RectangleF(40, 354, 200, 16));
+                DrawInputWell(_secWell, _sec.Focused);
+
+                var benefits = new RectangleF(24, 424, 512, 58);
+                Renderer.FillRoundedRect(benefits, 12.0f, Theme.IsLight
+                    ? Color.FromArgb(18, 22, 130, 76)
+                    : Color.FromArgb(20, 140, 226, 170));
+                Renderer.DrawRoundedRect(benefits, 12.0f, Theme.IsLight
+                    ? Color.FromArgb(44, 22, 130, 76)
+                    : Color.FromArgb(42, 140, 226, 170), 1.0f);
+                Renderer.DrawTextStr("What you get: mute and deafen from the notch, volume for each person, the noise filter, one-click voice join, a call timer, and your online Discord friends in the Friends widget.",
+                    new RectangleF(36, 432, 488, 44), 9.6f, false, Theme.IsLight
+                        ? Color.FromArgb(255, 22, 110, 66)
+                        : Color.FromArgb(255, 158, 232, 184),
+                    vAlign: StringAlignment.Near, noWrap: false);
+
+                DrawButton("disc-save", new RectangleF(40, 496, 210, 40), "Save and connect", true,
+                    SaveAndConnect, "Save and connect");
+                DrawButton("disc-cancel", new RectangleF(262, 496, 120, 40), "Close", false,
+                    OnCancelAction, "Close");
+
+                if (!string.IsNullOrEmpty(_status))
+                {
+                    Color statusCol = _statusKind == 1
+                        ? (Theme.IsLight ? Color.FromArgb(255, 190, 40, 50) : Color.FromArgb(255, 255, 170, 160))
+                        : _statusKind == 2
+                            ? (Theme.IsLight ? Color.FromArgb(255, 20, 112, 66) : Color.FromArgb(255, 140, 226, 170))
+                            : Theme.TextMuted;
+                    Renderer.DrawTextStr(_status, new RectangleF(40, 552, 480, 120), 10.0f, false, statusCol,
+                        vAlign: StringAlignment.Near, noWrap: false);
+                }
+            }
+
+            protected override void OnPrimaryAction() => SaveAndConnect();
+
+            private void CopyAddress()
             {
                 CopyDiscordRedirectUrl();
-                copyBtn.Text = Localization.T("Address copied");
-            };
+                _copyLabel = "Address copied";
+                RenderNow();
+            }
 
-            var step3 = new Label
+            private void SaveAndConnect()
             {
-                Text = "3.  " + Localization.T("Copy the Client ID. Click Reset Secret and copy the Secret. Paste both here."),
-                ForeColor = Color.FromArgb(214, 217, 226),
-                Left = 22, Top = 236, Width = 480, Height = 36
-            };
-
-            var cidBox = new TextBox
-            {
-                Left = 40, Top = 276, Width = 440,
-                Text = state.Settings.DiscordClientId ?? "",
-                BackColor = Color.FromArgb(32, 33, 38),
-                ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-            string existingSecret = CredentialStore.Read(FeatureCredentialTargets.DiscordClientSecret);
-            var secBox = new TextBox
-            {
-                Left = 40, Top = 310, Width = 440,
-                Text = existingSecret ?? "",
-                UseSystemPasswordChar = true,
-                BackColor = Color.FromArgb(32, 33, 38),
-                ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-            var cidHint = new Label { Text = Localization.T("Client ID"), ForeColor = Color.FromArgb(150, 154, 166), Left = 40, Top = 258, Width = 200, Height = 18 };
-            var secHint = new Label { Text = Localization.T("Secret"), ForeColor = Color.FromArgb(150, 154, 166), Left = 40, Top = 292, Width = 200, Height = 18 };
-
-            var benefits = new Label
-            {
-                Text = Localization.T("What you get: mute and deafen from the notch, volume for each person, the noise filter, one-click voice join, a call timer, and your online Discord friends in the Friends widget."),
-                ForeColor = Color.FromArgb(140, 226, 170),
-                Left = 22, Top = 352, Width = 480, Height = 56
-            };
-
-            var saveBtn = new Button
-            {
-                Text = Localization.T("Save and connect"),
-                Left = 40, Top = 418, Width = 210, Height = 38,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(48, 209, 88),
-                ForeColor = Color.FromArgb(12, 14, 16),
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold)
-            };
-            saveBtn.FlatAppearance.BorderSize = 0;
-
-            var closeBtn = new Button
-            {
-                Text = Localization.T("Close"),
-                Left = 260, Top = 418, Width = 120, Height = 38,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(40, 40, 46),
-                ForeColor = Color.White
-            };
-            closeBtn.FlatAppearance.BorderSize = 0;
-            closeBtn.Click += (_, _) => dlg.Close();
-
-            var status = new Label
-            {
-                Text = "",
-                ForeColor = Color.FromArgb(205, 208, 218),
-                Left = 22, Top = 468, Width = 480, Height = 96,
-                TextAlign = ContentAlignment.TopLeft
-            };
-
-            saveBtn.Click += (_, _) =>
-            {
-                string cid = (cidBox.Text ?? "").Trim();
-                string sec = (secBox.Text ?? "").Trim();
+                string cid = (_cid.Text ?? "").Trim();
+                string sec = (_sec.Text ?? "").Trim();
                 if (cid.Length == 0)
                 {
-                    status.ForeColor = Color.FromArgb(255, 170, 160);
-                    status.Text = Localization.T("The Client ID is empty. Copy it from the Discord page and paste it in the first box.");
+                    _status = "The Client ID is empty. Copy it from the Discord page and paste it in the first box.";
+                    _statusKind = 1;
+                    RenderNow();
                     return;
                 }
-                state.Settings.DiscordClientId = cid;
+                State.Settings.DiscordClientId = cid;
                 if (!string.IsNullOrEmpty(sec))
                     CredentialStore.Save(FeatureCredentialTargets.DiscordClientSecret, sec);
-                Save(state);
-                status.ForeColor = Color.FromArgb(205, 208, 218);
-                status.Text = Localization.T("Connecting to Discord. If Discord asks, press Authorize.");
-                DiscordService.Connect(state);
-            };
+                Save(State);
+                _status = "Connecting to Discord. If Discord asks, press Authorize.";
+                _statusKind = 0;
+                RenderNow();
+                DiscordService.Connect(State);
+            }
 
-            using var poll = new System.Windows.Forms.Timer { Interval = 700 };
-            poll.Tick += (_, _) =>
+            private void PollStatus()
             {
-                if (state.Discord.Connected)
+                string next;
+                int kind;
+                if (State.Discord.Connected)
                 {
-                    status.ForeColor = Color.FromArgb(140, 226, 170);
-                    status.Text = Localization.T("Connected. Voice, the noise filter and your Discord friends are on now.");
+                    next = "Connected. Voice, the noise filter and your Discord friends are on now.";
+                    kind = 2;
                 }
-                else if (!string.IsNullOrWhiteSpace(state.Discord.Error))
+                else if (!string.IsNullOrWhiteSpace(State.Discord.Error))
                 {
-                    status.ForeColor = Color.FromArgb(255, 170, 160);
-                    status.Text = DiscordService.PlainError(state.Discord.Error);
+                    next = DiscordService.PlainError(State.Discord.Error);
+                    kind = 1;
                 }
-            };
-            poll.Start();
+                else return;
 
-            dlg.Controls.AddRange(new Control[] { title, sub, step1, openBtn, step2, copyBtn, step3, cidHint, cidBox, secHint, secBox, benefits, saveBtn, closeBtn, status });
-            dlg.AcceptButton = saveBtn;
-            dlg.CancelButton = closeBtn;
-            dlg.ShowDialog();
-            poll.Stop();
+                if (next == _status && kind == _statusKind) return;
+                _status = next;
+                _statusKind = kind;
+                RenderNow();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) _poll?.Dispose();
+                base.Dispose(disposing);
+            }
         }
 
         public static StockTarget FindStockTarget(GlobalAppState state, string symbol)

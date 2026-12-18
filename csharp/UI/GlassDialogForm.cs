@@ -218,6 +218,7 @@ namespace OpenPixel.UI
             Renderer.ClearHitRegions();
             Theme = ThemeSpec.Get(State.Settings.Theme);
             BackColor = ResolveSurfaceColor(Theme);
+            StyleInputs();
 
             DrawShell();
             PaintBody();

@@ -479,9 +479,11 @@ namespace OpenPixel
                     return false;
                 }
                 long exStyle = (long)GetWindowLongPtrW(h, GWL_EXSTYLE);
-                bool glassDialog = (exStyle & (WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE)) == 0 &&
-                    Win32Layered.GetWindowRect(h, out Win32Layered.RECT rect) &&
-                    rect.right - rect.left >= 300 && rect.bottom - rect.top >= 200;
+                bool glassDialog = false;
+                Win32Layered.RECT rect = default;
+                if ((exStyle & (WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE)) == 0 &&
+                    Win32Layered.GetWindowRect(h, out rect))
+                    glassDialog = rect.right - rect.left >= 300 && rect.bottom - rect.top >= 200;
                 if (!glassDialog) return true;
                 found = h;
                 return false;
