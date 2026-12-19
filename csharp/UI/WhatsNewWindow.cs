@@ -33,8 +33,9 @@ namespace RustPixel.UI
         internal string FocusedHitId => _focusId;
 
         public static readonly string DefaultReleaseNotes =
-            "Added an in-island update notice with a one-click Update button whenever a newer GitHub release is out.\n" +
-            "Checks for releases on launch and every 30 minutes; Settings > About still shows install and rollback.";
+            "RustPixel 0.6.0 rebrands OpenPixel with a new app, installer, settings folder and automatic one-time migration of your existing settings.\n" +
+            "Settings prompts, Discord setup and Stocks now use themed glass dialogs, and Android updates now target RustPixel.\n" +
+            "Based on OpenPixel / OpenPixel Deck, originally created by justnightt (https://github.com/JustNightt/OpenPixel).";
 
         public static void ShowFor(GlobalAppState state, string notesOverride = null)
         {

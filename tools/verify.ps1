@@ -13,16 +13,16 @@ $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
     if (-not $SkipBuild) {
-        & dotnet build OpenPixel.csproj -c $Configuration -v:minimal
+        & dotnet build RustPixel.csproj -c $Configuration -v:minimal
         if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
     }
 
-    $exe = Join-Path $root 'OpenPixel.exe'
+    $exe = Join-Path $root 'RustPixel.exe'
     if ($Configuration -eq 'Debug' -or -not (Test-Path $exe)) {
-        $candidate = Join-Path $root "bin\$Configuration\net10.0-windows10.0.19041.0\OpenPixel.exe"
+        $candidate = Join-Path $root "bin\$Configuration\net10.0-windows10.0.19041.0\RustPixel.exe"
         if (Test-Path $candidate) { $exe = $candidate }
     }
-    if (-not (Test-Path $exe)) { throw "OpenPixel.exe not found. Build first." }
+    if (-not (Test-Path $exe)) { throw "RustPixel.exe not found. Build first." }
 
     $logDir = Join-Path $root '.tmp'
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -56,10 +56,10 @@ try {
     }
 
     if ($E2EFilter) {
-        if (-not $env:OPENPIXEL_E2E_ALLOW_KILL) {
-            Write-Warning 'E2E tests need OpenPixel closed, or OPENPIXEL_E2E_ALLOW_KILL=1 to allow terminating it.'
+        if (-not $env:RUSTPIXEL_E2E_ALLOW_KILL) {
+            Write-Warning 'E2E tests need RustPixel closed, or RUSTPIXEL_E2E_ALLOW_KILL=1 to allow terminating it.'
         }
-        & dotnet test tests\OpenPixel.E2E.Tests.csproj -c $Configuration --filter $E2EFilter -v:minimal
+        & dotnet test tests\RustPixel.E2E.Tests.csproj -c $Configuration --filter $E2EFilter -v:minimal
         if ($LASTEXITCODE -ne 0) { throw "E2E tests failed with exit code $LASTEXITCODE" }
     }
 

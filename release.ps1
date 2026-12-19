@@ -1,15 +1,15 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Builds and publishes one OpenPixel release for Windows and Android.
+    Builds and publishes one RustPixel release for Windows and Android.
 
 .DESCRIPTION
     Single-command release:
       1. Bumps version.txt (the one number used by the Windows app, its assembly
          metadata, the tray/Settings labels and the Android APK).
       2. Builds Release and publishes the self-contained Windows bundle.
-      3. Zips it to releases\OpenPixel-v<version>-win-x64.zip for the updater.
-      4. Builds releases\OpenPixel-Setup-v<version>.exe with Inno Setup.
+      3. Zips it to releases\RustPixel-v<version>-win-x64.zip for the updater.
+      4. Builds releases\RustPixel-Setup-v<version>.exe with Inno Setup.
       5. Commits the version bump, tags v<version>, pushes, and creates a normal
          GitHub Release on the repo the in-app updater polls. The release gets
          the Windows setup, the automatic-update ZIP, and the APK when requested.
@@ -44,7 +44,7 @@
 param(
     [string]$Version = "",
     [string]$Notes = "",
-    [string]$ReleaseRepo = "Swuarez/OpenPixel",
+    [string]$ReleaseRepo = "Swuarez/RustPixel",
     [switch]$IncludeAndroid,
     [switch]$DryRun,
     [switch]$SkipGitPush,
@@ -95,15 +95,15 @@ $vp = $Version.Split('.')
 $VersionCode = [int]$vp[0] * 10000 + [int]$vp[1] * 100 + [int]$vp[2]
 
 if ($DryRun) {
-    $BundleDir = Join-Path $env:TEMP "openpixel-release-dryrun\OpenPixel-v$Version-win-x64"
-    $ZipPath = Join-Path $env:TEMP "openpixel-release-dryrun\OpenPixel-v$Version-win-x64.zip"
-    $SetupPath = Join-Path $env:TEMP "openpixel-release-dryrun\OpenPixel-Setup-v$Version.exe"
+    $BundleDir = Join-Path $env:TEMP "rustpixel-release-dryrun\RustPixel-v$Version-win-x64"
+    $ZipPath = Join-Path $env:TEMP "rustpixel-release-dryrun\RustPixel-v$Version-win-x64.zip"
+    $SetupPath = Join-Path $env:TEMP "rustpixel-release-dryrun\RustPixel-Setup-v$Version.exe"
     Write-Host "DRY RUN: no version bump, no git changes, no GitHub release." -ForegroundColor Yellow
 }
 else {
-    $BundleDir = Join-Path $Root "publish\OpenPixel-v$Version-win-x64"
-    $ZipPath = Join-Path $Root "releases\OpenPixel-v$Version-win-x64.zip"
-    $SetupPath = Join-Path $Root "releases\OpenPixel-Setup-v$Version.exe"
+    $BundleDir = Join-Path $Root "publish\RustPixel-v$Version-win-x64"
+    $ZipPath = Join-Path $Root "releases\RustPixel-v$Version-win-x64.zip"
+    $SetupPath = Join-Path $Root "releases\RustPixel-Setup-v$Version.exe"
 
     if (-not $Local) {
         Step "Bumping version.txt and AndroidManifest.xml to $Version"
@@ -120,11 +120,11 @@ else {
 }
 
 Step "Building Release"
-& dotnet build (Join-Path $Root "OpenPixel.csproj") -c Release
+& dotnet build (Join-Path $Root "RustPixel.csproj") -c Release
 if ($LASTEXITCODE -ne 0) { Fail "dotnet build failed." }
 
-$BuiltDll = Join-Path $Root "OpenPixel.dll"
-if (-not (Test-Path $BuiltDll)) { Fail "OpenPixel.dll was not produced in the repo root." }
+$BuiltDll = Join-Path $Root "RustPixel.dll"
+if (-not (Test-Path $BuiltDll)) { Fail "RustPixel.dll was not produced in the repo root." }
 $builtVersion = [System.Reflection.AssemblyName]::GetAssemblyName($BuiltDll).Version
 if ($null -eq $builtVersion -or -not $builtVersion.ToString().StartsWith("$Version.")) {
     Fail "Built assembly version is '$builtVersion', expected $Version. Check version.txt / the generated AppVersion."
@@ -132,10 +132,10 @@ if ($null -eq $builtVersion -or -not $builtVersion.ToString().StartsWith("$Versi
 
 Step "Publishing self-contained Windows bundle"
 if (Test-Path $BundleDir) { Remove-Item $BundleDir -Recurse -Force }
-& dotnet publish (Join-Path $Root "OpenPixel.csproj") -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=true -o $BundleDir
+& dotnet publish (Join-Path $Root "RustPixel.csproj") -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=true -o $BundleDir
 if ($LASTEXITCODE -ne 0) { Fail "dotnet publish failed." }
-if (-not (Test-Path (Join-Path $BundleDir "OpenPixel.exe"))) { Fail "Published bundle has no OpenPixel.exe." }
-if (-not (Test-Path (Join-Path $BundleDir "OpenPixel.dll"))) { Fail "Published bundle has no OpenPixel.dll." }
+if (-not (Test-Path (Join-Path $BundleDir "RustPixel.exe"))) { Fail "Published bundle has no RustPixel.exe." }
+if (-not (Test-Path (Join-Path $BundleDir "RustPixel.dll"))) { Fail "Published bundle has no RustPixel.dll." }
 
 Step "Zipping Windows bundle"
 New-Item -ItemType Directory -Force -Path (Split-Path $ZipPath) | Out-Null
@@ -158,7 +158,7 @@ if (-not $DryRun) {
     if (-not $Iscc) {
         Fail "Inno Setup 6 was not found. Install it and make sure ISCC.exe is available, then rerun."
     }
-    $IssPath = Join-Path $Root "installer\OpenPixel.iss"
+    $IssPath = Join-Path $Root "installer\RustPixel.iss"
     if (-not (Test-Path $IssPath)) { Fail "Installer script not found: $IssPath" }
     Write-Host "Compiling $IssPath with $Iscc"
     & $Iscc "/DMyAppVersion=$Version" "/DPublishDir=$BundleDir" $IssPath
@@ -179,10 +179,10 @@ if ($Local) {
     Step "Local installer ready"
     Write-Host "Installer: $SetupPath" -ForegroundColor Green
     if ($InstallLocal) {
-        Step "Updating locally installed OpenPixel"
+        Step "Updating locally installed RustPixel"
         $installer = Start-Process -FilePath $SetupPath -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
         if ($installer.ExitCode -ne 0) { Fail "Installer failed with exit code $($installer.ExitCode)." }
-        Write-Host "Installed $Version to $env:LOCALAPPDATA\Programs\OpenPixel" -ForegroundColor Green
+        Write-Host "Installed $Version to $env:LOCALAPPDATA\Programs\RustPixel" -ForegroundColor Green
     }
     exit 0
 }
@@ -236,12 +236,12 @@ if (-not $SkipGitPush) {
 }
 
 Step "Publishing GitHub release to $ReleaseRepo"
-$releaseArgs = @("release", "create", $Tag) + $Assets + @("--repo", $ReleaseRepo, "--title", "OpenPixel $Tag", "--latest")
+$releaseArgs = @("release", "create", $Tag) + $Assets + @("--repo", $ReleaseRepo, "--title", "RustPixel $Tag", "--latest")
 if ($Notes) {
     $releaseArgs += @("--notes", $Notes)
 }
 else {
-    $releaseArgs += @("--notes", "OpenPixel $Tag. The single-file Windows setup and automatic-update ZIP are attached. Clients stay on their installed version until someone presses Download latest version in Settings > About, or turns on auto-update.")
+    $releaseArgs += @("--notes", "RustPixel $Tag. The single-file Windows setup and automatic-update ZIP are attached. Clients stay on their installed version until someone presses Download latest version in Settings > About, or turns on auto-update.`n`nBased on OpenPixel / OpenPixel Deck, originally created by justnightt (https://github.com/JustNightt/OpenPixel).")
 }
 & gh @releaseArgs
 if ($LASTEXITCODE -ne 0) { Fail "gh release create failed. The git tag is already pushed; create the release manually or bump the version." }

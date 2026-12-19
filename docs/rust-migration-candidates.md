@@ -2,9 +2,10 @@
 
 Date: 2026-12-18
 Baseline: `main` at commit `598f25e` (RustPixel pre-rebrand; assembly still `OpenPixel`)
+Paths below use the current RustPixel / `rustpixel_native` names; line numbers are from that baseline.
 Scope: inventory only. No functions are ported in this pass.
 
-The existing native engine is `native/openpixel_native/src/lib.rs` (16 `extern "C"`
+The existing native engine is `native/rustpixel_native/src/lib.rs` (16 `extern "C"`
 exports), loaded optionally through `csharp/Services/RustNativeBridge.cs`. Every
 call has a pure C# fallback if the DLL is absent, so adding native paths must stay
 optional and behavior-compatible.
@@ -21,7 +22,7 @@ Tier definitions:
 
 ## Existing Rust exports and C# call sites
 
-All exports are declared in `native/openpixel_native/src/lib.rs`; P/Invoke bindings
+All exports are declared in `native/rustpixel_native/src/lib.rs`; P/Invoke bindings
 are in `csharp/Services/RustNativeBridge.cs`.
 
 | Rust export (lib.rs) | What it does | Bridge method (line) | C# call sites |

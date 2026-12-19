@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-18
+
+### Changed
+- **Rebranded to RustPixel**: the Windows app, installer, updater, data folders, wallpaper helper (`RustPixelPlayer.exe`) and scripts now use RustPixel identity; existing `%LOCALAPPDATA%\OpenPixel` settings migrate once to `%LOCALAPPDATA%\RustPixel`, legacy install/startup entries are cleaned up, and the native crate is renamed to `rustpixel_native`.
+- **Glass dialogs**: GitHub/AI text prompts, the Discord setup wizard, the Stocks manager and the uninstaller share the themed Liquid Glass dialog style.
+- **Android Deck**: identity and package renamed to RustPixel Deck (`com.rustpixel.deck`); `openpixel-deck://` pairing and existing pairings keep working.
+- **Rust port inventory & docs**: added `docs/rust-migration-candidates.md`; refreshed README, project guide and release/verification scripts for RustPixel.
 
 ### Fixed
 - **Settings scroll & maximize (#21)**: the Appearance page now scrolls all the way to the bottom (wheel, a visible 4 px draggable scrollbar on a 20 px hit strip, and `PageUp` / `PageDown` / `Home` / `End`); the missing Glass clarity slider height no longer clips content below Font size. The borderless Settings window gained a maximize/restore button and titlebar double-click, with titlebar dragging paused while maximized.
@@ -14,6 +20,9 @@
 
 ### Docs
 - Added download troubleshooting (#19) and unsigned-release antivirus/SmartScreen false-positive notes (#22) to the README.
+
+### Attribution
+- Based on OpenPixel / OpenPixel Deck, originally created by justnightt (https://github.com/JustNightt/OpenPixel).
 
 ## v0.5.151
 
